@@ -11,6 +11,10 @@ signal defeated
 @export var attack_interval: float = 1.35
 @export var attack_windup: float = 0.32
 
+var is_boss := false
+var boss_title := "IRON WARDEN"
+var boss_phase_two := false
+var boss_telegraph: MeshInstance3D
 var health := 70.0
 var target: Node3D
 var gravity := 24.0
@@ -33,6 +37,13 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if defeated_state:
 		return
+
+	if is_boss and not boss_phase_two and health <= max_health * 0.5:
+		boss_phase_two = true
+		move_speed *= 1.32
+		attack_damage *= 1.3
+		attack_windup = 0.46
+		_spawn_boss_phase_burst()
 
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
 	hit_flash_timer = maxf(0.0, hit_flash_timer - delta)
@@ -67,6 +78,8 @@ func _physics_process(delta: float) -> void:
 		if attack_cooldown <= 0.0:
 			windup_timer = attack_windup
 			attack_cooldown = attack_interval
+			if is_boss:
+				_spawn_boss_telegraph()
 			if core_material:
 				core_material.emission_enabled = true
 				core_material.emission = Color(1.0, 0.18, 0.08)
@@ -90,11 +103,17 @@ func _resolve_attack() -> void:
 		return
 	var offset: Vector3 = target.global_position - global_position
 	offset.y = 0.0
-	if offset.length() <= attack_reach + 0.25:
+	var hit_radius := 4.7 if is_boss else attack_reach + 0.25
+	if offset.length() <= hit_radius:
 		var direction := offset.normalized() if offset.length_squared() > 0.001 else Vector3.FORWARD
-		target.take_damage(attack_damage, direction)
+		target.take_damage(attack_damage, direction * (2.0 if is_boss else 1.0))
+	if is_boss:
+		_spawn_boss_slam_effect()
 	if right_arm:
 		right_arm.rotation.x = 0.65
+	if is_instance_valid(boss_telegraph):
+		boss_telegraph.queue_free()
+		boss_telegraph = null
 
 func _animate_arms(delta: float, moving: bool) -> void:
 	var gait := sin(Time.get_ticks_msec() * 0.009) * 0.35 if moving else 0.0
@@ -120,9 +139,12 @@ func _build_visual() -> void:
 	visual = Node3D.new()
 	add_child(visual)
 
-	var armor := _material(Color(0.91, 0.25, 0.18))
-	var dark := _material(Color(0.12, 0.045, 0.055))
-	var trim := _material(Color(1.0, 0.57, 0.24))
+	var armor_color := Color(0.91, 0.25, 0.18) if not is_boss else Color(0.24, 0.29, 0.38)
+	var dark_color := Color(0.12, 0.045, 0.055) if not is_boss else Color(0.025, 0.035, 0.065)
+	var trim_color := Color(1.0, 0.57, 0.24) if not is_boss else Color(1.0, 0.22, 0.12)
+	var armor := _material(armor_color)
+	var dark := _material(dark_color)
+	var trim := _material(trim_color)
 
 	var torso_mesh := CapsuleMesh.new()
 	torso_mesh.radius = 0.32
@@ -159,6 +181,112 @@ func _build_visual() -> void:
 	right_arm = _add_limb(Vector3(0.4, 1.38, 0.0), Vector3(0.17, 0.64, 0.18), dark)
 	_add_limb(Vector3(-0.17, 0.7, 0.0), Vector3(0.2, 0.68, 0.22), trim)
 	_add_limb(Vector3(0.17, 0.7, 0.0), Vector3(0.2, 0.68, 0.22), trim)
+	if is_boss:
+		_add_boss_armor(trim, dark)
+		visual.scale = Vector3.ONE * 1.55
+
+func _add_boss_armor(trim: Material, dark: Material) -> void:
+	for side in [-1.0, 1.0]:
+		var shoulder := MeshInstance3D.new()
+		var shoulder_mesh := BoxMesh.new()
+		shoulder_mesh.size = Vector3(0.62, 0.3, 0.48)
+		shoulder.mesh = shoulder_mesh
+		shoulder.material_override = dark
+		shoulder.position = Vector3(side * 0.48, 1.48, 0.0)
+		shoulder.rotation.z = deg_to_rad(side * -12.0)
+		visual.add_child(shoulder)
+		var spike := MeshInstance3D.new()
+		var spike_mesh := CylinderMesh.new()
+		spike_mesh.top_radius = 0.0
+		spike_mesh.bottom_radius = 0.17
+		spike_mesh.height = 0.62
+		spike.mesh = spike_mesh
+		spike.material_override = trim
+		spike.position = Vector3(side * 0.58, 1.82, 0.0)
+		spike.rotation.z = deg_to_rad(side * -28.0)
+		visual.add_child(spike)
+	var crown := MeshInstance3D.new()
+	var crown_mesh := CylinderMesh.new()
+	crown_mesh.top_radius = 0.08
+	crown_mesh.bottom_radius = 0.34
+	crown_mesh.height = 0.52
+	crown.mesh = crown_mesh
+	crown.material_override = trim
+	crown.position = Vector3(0.0, 2.22, 0.0)
+	visual.add_child(crown)
+
+func _spawn_boss_telegraph() -> void:
+	if is_instance_valid(boss_telegraph):
+		boss_telegraph.queue_free()
+	boss_telegraph = MeshInstance3D.new()
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 2.35
+	mesh.outer_radius = 2.52
+	mesh.rings = 40
+	mesh.ring_segments = 8
+	boss_telegraph.mesh = mesh
+	boss_telegraph.position = Vector3(global_position.x, 0.035, global_position.z)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.12, 0.08, 0.82)
+	material.emission_enabled = true
+	material.emission = Color(1.0, 0.08, 0.035)
+	material.emission_energy_multiplier = 1.8
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	boss_telegraph.material_override = material
+	get_tree().current_scene.add_child(boss_telegraph)
+	var tween := create_tween()
+	tween.tween_property(boss_telegraph, "scale", Vector3.ONE * 1.08, maxf(0.2, attack_windup))
+	tween.tween_callback(func():
+		if is_instance_valid(boss_telegraph):
+			boss_telegraph.queue_free()
+		boss_telegraph = null
+	)
+
+func _spawn_boss_slam_effect() -> void:
+	var ring := MeshInstance3D.new()
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 0.35
+	mesh.outer_radius = 0.55
+	mesh.rings = 40
+	mesh.ring_segments = 8
+	ring.mesh = mesh
+	ring.position = Vector3(global_position.x, 0.08, global_position.z)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.22, 0.08, 0.9)
+	material.emission_enabled = true
+	material.emission = Color(1.0, 0.12, 0.04)
+	material.emission_energy_multiplier = 2.0
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = material
+	get_tree().current_scene.add_child(ring)
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(ring, "scale", Vector3.ONE * 4.8, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(material, "albedo_color:a", 0.0, 0.42)
+	tween.chain().tween_callback(ring.queue_free)
+
+func _spawn_boss_phase_burst() -> void:
+	var ring := MeshInstance3D.new()
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 0.7
+	mesh.outer_radius = 0.9
+	ring.mesh = mesh
+	ring.position = global_position + Vector3.UP * 0.15
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.08, 0.04, 0.95)
+	material.emission_enabled = true
+	material.emission = Color(1.0, 0.06, 0.02)
+	material.emission_energy_multiplier = 2.5
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring.material_override = material
+	get_tree().current_scene.add_child(ring)
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(ring, "scale", Vector3.ONE * 3.2, 0.5)
+	tween.tween_property(material, "albedo_color:a", 0.0, 0.5)
+	tween.chain().tween_callback(ring.queue_free)
 
 func _add_limb(at: Vector3, size: Vector3, material: Material) -> Node3D:
 	var pivot := Node3D.new()
