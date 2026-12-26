@@ -147,7 +147,11 @@ func activate_special() -> void:
 		return
 	special_cooldown = 8.0
 	special_flash_timer = 0.42
-	_play_combat_sound("special")
+	var sound_manager := get_tree().get_first_node_in_group("sound_manager")
+	if sound_manager and sound_manager.has_method("play_fighter_special"):
+		sound_manager.play_fighter_special(fighter_style)
+	else:
+		_play_combat_sound("special")
 	if fighter_style == 0:
 		# Vanguard: a close-range shockwave that clears space around the fighter.
 		_spawn_special_ring(Color(0.18, 0.95, 0.78), 3.5)
