@@ -23,13 +23,15 @@ var mobile_directions: Dictionary = {}
 var pause_overlay: ColorRect
 var pause_button: Button
 var is_paused := false
+var title_overlay: ColorRect
+var fighter_choice_buttons: Array[Button] = []
+var selected_fighter_style := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_world()
-	_spawn_player()
 	_build_hud()
-	_start_round()
+	_build_title_screen()
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(player) and is_instance_valid(camera):
@@ -176,6 +178,7 @@ func _material(color: Color, roughness := 0.7, emission := false) -> StandardMat
 func _spawn_player() -> void:
 	player = FighterScript.new() as ChaosFighter
 	player.name = "Player"
+	player.fighter_style = selected_fighter_style
 	player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	player.position = Vector3(0.0, 0.15, 2.5)
 	add_child(player)
@@ -285,6 +288,72 @@ func _build_hud() -> void:
 
 	_build_touch_controls()
 	_build_pause_overlay()
+
+func _build_title_screen() -> void:
+	title_overlay = ColorRect.new()
+	title_overlay.name = "TitleScreen"
+	title_overlay.color = Color(0.008, 0.015, 0.03, 0.9)
+	title_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	hud.add_child(title_overlay)
+
+	var panel := PanelContainer.new()
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -190
+	panel.offset_right = 190
+	panel.offset_top = -260
+	panel.offset_bottom = 260
+	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.025, 0.045, 0.075, 0.99), Color(0.18, 0.88, 0.72, 0.95)))
+	title_overlay.add_child(panel)
+
+	var stack := VBoxContainer.new()
+	stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.add_theme_constant_override("separation", 10)
+	panel.add_child(stack)
+
+	var eyebrow := _label("KINETIC HARBOR INTERACTIVE", 11, Color(0.42, 0.72, 0.72))
+	eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(eyebrow)
+	var title := _label("STICKMAN\nCHAOS", 34, Color(0.95, 0.98, 1.0))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(title)
+	var subtitle := _label("ENTER THE ARENA. OWN THE FIGHT.", 11, Color(0.95, 0.55, 0.3))
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(subtitle)
+	var choose := _label("CHOOSE YOUR FIGHTER", 13, Color(0.7, 0.82, 0.9))
+	choose.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(choose)
+
+	fighter_choice_buttons.clear()
+	var names := ["VANGUARD  •  BALANCED", "STRIKER  •  HEAVY HITTER", "PHANTOM  •  QUICK DASH"]
+	var colors := [Color(0.18, 0.88, 0.72), Color(1.0, 0.62, 0.2), Color(0.68, 0.42, 1.0)]
+	for i in range(names.size()):
+		var choice := _menu_button(names[i], colors[i])
+		choice.pressed.connect(func(): _select_fighter(i))
+		fighter_choice_buttons.append(choice)
+		stack.add_child(choice)
+	var start := _menu_button("START FIGHT", Color(0.95, 0.35, 0.2))
+	start.custom_minimum_size = Vector2(250, 58)
+	start.pressed.connect(_begin_game)
+	stack.add_child(start)
+	_select_fighter(selected_fighter_style)
+
+func _select_fighter(style_index: int) -> void:
+	selected_fighter_style = clampi(style_index, 0, 2)
+	for i in range(fighter_choice_buttons.size()):
+		var button := fighter_choice_buttons[i]
+		var base_text := ["VANGUARD  •  BALANCED", "STRIKER  •  HEAVY HITTER", "PHANTOM  •  QUICK DASH"][i]
+		button.text = ("✓  " if i == selected_fighter_style else "     ") + base_text
+
+func _begin_game() -> void:
+	if is_instance_valid(title_overlay):
+		title_overlay.queue_free()
+		title_overlay = null
+	_spawn_player()
+	_start_round()
 
 func _build_touch_controls() -> void:
 	var left := _make_touch_button("◀", Vector2(28, -104), Vector2(72, 72), Vector2(0, 1))
