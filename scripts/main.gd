@@ -629,6 +629,174 @@ func _build_shop_overlay() -> void:
 	close.pressed.connect(_close_shop)
 	stack.add_child(close)
 
+
+func _build_upgrade_overlay() -> void:
+	upgrade_overlay = ColorRect.new()
+	upgrade_overlay.name = "UpgradeLab"
+	upgrade_overlay.color = Color(0.004, 0.01, 0.025, 0.96)
+	upgrade_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	upgrade_overlay.visible = false
+	upgrade_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	upgrade_overlay.process_mode = Node.PROCESS_MODE_ALWAYS
+	hud.add_child(upgrade_overlay)
+	var panel := PanelContainer.new()
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -185
+	panel.offset_right = 185
+	panel.offset_top = -315
+	panel.offset_bottom = 315
+	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.025, 0.045, 0.075, 0.99), Color(0.72, 0.48, 1.0, 0.95)))
+	upgrade_overlay.add_child(panel)
+	var stack := VBoxContainer.new()
+	stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.add_theme_constant_override("separation", 9)
+	panel.add_child(stack)
+	var heading := _label("UPGRADE LAB", 26, Color(0.96, 0.98, 1.0))
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(heading)
+	upgrade_summary_label = _label("", 13, Color(0.72, 1.0, 0.72))
+	upgrade_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(upgrade_summary_label)
+	var target_row := HBoxContainer.new()
+	target_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.add_child(target_row)
+	var fighter_tab := _menu_button("FIGHTER", Color(0.18, 0.88, 0.72))
+	fighter_tab.custom_minimum_size = Vector2(145, 42)
+	fighter_tab.pressed.connect(func():
+		upgrade_target_is_ally = false
+		_refresh_upgrade_lab()
+	)
+	target_row.add_child(fighter_tab)
+	var ally_tab := _menu_button("ALLY", Color(0.72, 0.48, 1.0))
+	ally_tab.custom_minimum_size = Vector2(145, 42)
+	ally_tab.pressed.connect(func():
+		upgrade_target_is_ally = true
+		_refresh_upgrade_lab()
+	)
+	target_row.add_child(ally_tab)
+	var selection_row := HBoxContainer.new()
+	selection_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.add_child(selection_row)
+	var previous := _menu_button("<", Color(0.35, 0.55, 0.72))
+	previous.custom_minimum_size = Vector2(54, 42)
+	previous.pressed.connect(_cycle_upgrade_ally.bind(-1))
+	selection_row.add_child(previous)
+	upgrade_target_label = _label("", 15, Color(0.95, 0.78, 0.42))
+	upgrade_target_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	upgrade_target_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	selection_row.add_child(upgrade_target_label)
+	var next := _menu_button(">", Color(0.35, 0.55, 0.72))
+	next.custom_minimum_size = Vector2(54, 42)
+	next.pressed.connect(_cycle_upgrade_ally.bind(1))
+	selection_row.add_child(next)
+	var description := _label("FIVE LEVELS EACH • PERMANENT UPGRADES", 11, Color(0.58, 0.72, 0.82))
+	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(description)
+	upgrade_buttons.clear()
+	for i in range(4):
+		var upgrade_button := _menu_button("", [Color(0.95, 0.48, 0.22), Color(0.2, 0.68, 1.0), Color(0.3, 0.82, 0.58), Color(0.72, 0.48, 1.0)][i])
+		upgrade_button.custom_minimum_size = Vector2(290, 54)
+		upgrade_button.add_theme_font_size_override("font_size", 13)
+		upgrade_button.pressed.connect(_purchase_upgrade.bind(i))
+		upgrade_buttons.append(upgrade_button)
+		stack.add_child(upgrade_button)
+	var note := _label("Earn coins in arena fights and boss battles.", 11, Color(0.62, 0.72, 0.82))
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(note)
+	var close := _menu_button("BACK", Color(0.18, 0.88, 0.72))
+	close.pressed.connect(_close_upgrade_lab)
+	stack.add_child(close)
+	_refresh_upgrade_lab()
+
+func _upgrade_bucket(is_ally: bool, identity: int) -> Dictionary:
+	var source: Dictionary = ally_upgrades if is_ally else fighter_upgrades
+	var bucket: Dictionary = source.get(str(identity), {})
+	for stat in UPGRADE_KEYS:
+		bucket[stat] = clampi(int(bucket.get(stat, 0)), 0, UPGRADE_MAX_LEVEL)
+	return bucket
+
+func _refresh_upgrade_lab() -> void:
+	if not is_instance_valid(upgrade_overlay):
+		return
+	var identity := upgrade_ally_selection if upgrade_target_is_ally else selected_fighter_style
+	var target_name := ALLY_NAMES[identity] if upgrade_target_is_ally else FIGHTER_NAMES[identity]
+	upgrade_target_label.text = target_name
+	upgrade_summary_label.text = "COINS: %05d   •   %s" % [total_coins, "ALLY PROGRESSION" if upgrade_target_is_ally else "FIGHTER PROGRESSION"]
+	var bucket := _upgrade_bucket(upgrade_target_is_ally, identity)
+	for i in range(4):
+		var level := int(bucket[UPGRADE_KEYS[i]])
+		var cost := UPGRADE_BASE_COST + level * 55
+		var suffix := "MAX LEVEL" if level >= UPGRADE_MAX_LEVEL else "NEXT: %d COINS" % cost
+		upgrade_buttons[i].text = "%s   •   LV %d/%d\n%s" % [UPGRADE_NAMES[i], level, UPGRADE_MAX_LEVEL, suffix]
+		upgrade_buttons[i].disabled = level >= UPGRADE_MAX_LEVEL or total_coins < cost
+
+func _cycle_upgrade_ally(direction: int) -> void:
+	if not upgrade_target_is_ally:
+		return
+	upgrade_ally_selection = posmod(upgrade_ally_selection + direction, ALLY_NAMES.size())
+	_refresh_upgrade_lab()
+
+func _purchase_upgrade(stat_index: int) -> void:
+	if stat_index < 0 or stat_index >= UPGRADE_KEYS.size():
+		return
+	var identity := upgrade_ally_selection if upgrade_target_is_ally else selected_fighter_style
+	var source: Dictionary = ally_upgrades if upgrade_target_is_ally else fighter_upgrades
+	var key := str(identity)
+	var bucket := _upgrade_bucket(upgrade_target_is_ally, identity)
+	var stat := UPGRADE_KEYS[stat_index]
+	var level := int(bucket[stat])
+	if level >= UPGRADE_MAX_LEVEL:
+		return
+	var cost := UPGRADE_BASE_COST + level * 55
+	if total_coins < cost:
+		upgrade_summary_label.text = "NOT ENOUGH COINS • NEED %d" % cost
+		return
+	total_coins -= cost
+	bucket[stat] = level + 1
+	source[key] = bucket
+	if upgrade_target_is_ally:
+		ally_upgrades = source
+	else:
+		fighter_upgrades = source
+	_save_profile()
+	_update_scoreboard()
+	_refresh_upgrade_lab()
+	upgrade_summary_label.text = "%s UPGRADED • LEVEL %d" % [ALLY_NAMES[identity] if upgrade_target_is_ally else FIGHTER_NAMES[identity], level + 1]
+
+func _open_upgrade_lab() -> void:
+	if not is_instance_valid(upgrade_overlay):
+		return
+	upgrade_overlay.visible = true
+	upgrade_overlay.move_to_front()
+	_refresh_upgrade_lab()
+	get_tree().paused = true
+
+func _close_upgrade_lab() -> void:
+	if is_instance_valid(upgrade_overlay):
+		upgrade_overlay.visible = false
+	if shop_open or is_paused:
+		get_tree().paused = true
+	else:
+		get_tree().paused = false
+
+func _apply_fighter_upgrades(target: ChaosFighter, identity: int) -> void:
+	var bucket := _upgrade_bucket(false, identity)
+	target.attack_damage += float(bucket["power"]) * 3.0
+	target.max_health += float(bucket["vitality"]) * 12.0
+	target.health = target.max_health
+	target.upgrade_move_speed_bonus = float(bucket["agility"]) * 0.35
+	target.special_power_multiplier = 1.0 + float(bucket["mastery"]) * 0.08
+
+func _apply_ally_upgrades(target: Node3D, identity: int) -> void:
+	var bucket := _upgrade_bucket(true, identity)
+	target.set("upgrade_attack_bonus", float(bucket["power"]) * 2.5)
+	target.set("upgrade_health_bonus", float(bucket["vitality"]) * 14.0)
+	target.set("upgrade_speed_bonus", float(bucket["agility"]) * 0.25)
+	target.set("skill_cooldown_multiplier", 1.0 - float(bucket["mastery"]) * 0.06)
+
 func _open_shop() -> void:
 	if not is_instance_valid(shop_overlay):
 		return
