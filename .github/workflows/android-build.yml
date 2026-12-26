@@ -72,6 +72,9 @@ jobs:
       - name: Download curated CC0 combat audio
         run: bash scripts/setup_audio_assets.sh
 
+      - name: Download licensed Retribution background music
+        run: bash scripts/setup_music.sh
+
       - name: Import project and reject script errors
         run: |
           set -o pipefail
