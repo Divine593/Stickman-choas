@@ -5,7 +5,7 @@ OUT="assets/audio"
 mkdir -p "$OUT"
 fetch() {
   local source="$1" target="$2"
-  curl --fail --location --silent --show-error --retry 3 "$BASE/$source" -o "$OUT/$target"
+  curl --fail --location --silent --show-error --connect-timeout 20 --max-time 90 --retry 10 --retry-all-errors --retry-delay 3 --retry-max-time 180 "$BASE/$source" -o "$OUT/$target"
   test -s "$OUT/$target"
 }
 # Kenney Impact Sounds (CC0-1.0)
