@@ -38,7 +38,17 @@ jobs:
           test -f addons/AdmobPlugin/bin/release/AdmobPlugin-release.aar
 
       - name: Import project and parse scripts
-        run: godot --headless --editor --path . --quit
+        run: |
+          set -o pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-import.log
+          if grep -Eq "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script" /tmp/godot-import.log; then
+            exit 1
+          fi
 
       - name: Launch main scene briefly
-        run: timeout 15s godot --headless --path . --quit-after 3
+        run: |
+          set -o pipefail
+          timeout 15s godot --headless --path . --quit-after 3 2>&1 | tee /tmp/godot-run.log
+          if grep -Eq "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script" /tmp/godot-run.log; then
+            exit 1
+          fi
