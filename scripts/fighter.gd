@@ -203,7 +203,7 @@ func activate_special() -> void:
 		var total_drained := 0.0
 		for candidate in get_tree().get_nodes_in_group("enemies"):
 			if candidate is Node3D and is_instance_valid(candidate) and candidate.has_method("take_damage"):
-				var distance := candidate.global_position.distance_to(global_position)
+				var distance: float = candidate.global_position.distance_to(global_position)
 				if distance <= 3.8:
 					candidate.take_damage(20.0, (candidate.global_position - global_position).normalized() * 0.8)
 					total_drained += 20.0
