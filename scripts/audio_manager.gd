@@ -86,7 +86,7 @@ func play_fighter_special(style: int) -> void:
 			primary = "mining"
 			secondary = "plate_heavy"
 		8: # Tempest: cyclone surge
-			primary = "space_engine_large"
+			primary = "space_engine"
 			secondary = "force_field_alt"
 	play_sfx(primary, 0.0, randf_range(0.96, 1.04))
 	if secondary != "":
