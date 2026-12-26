@@ -17,6 +17,7 @@ var body_mesh: MeshInstance3D
 var visual: Node3D
 
 func _ready() -> void:
+	add_to_group("enemies")
 	health = max_health
 	_build_visual()
 	health_changed.emit(health, max_health)
