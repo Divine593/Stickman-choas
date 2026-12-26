@@ -278,6 +278,7 @@ func _spawn_player() -> void:
 	player.name = "Player"
 	player.add_to_group("player")
 	player.fighter_style = selected_fighter_style
+	_apply_fighter_upgrades(player, selected_fighter_style)
 	player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	player.position = Vector3(0.0, 0.15, 2.5)
 	add_child(player)
@@ -418,6 +419,7 @@ func _build_hud() -> void:
 	_build_pause_overlay()
 	_build_settings_overlay()
 	_build_shop_overlay()
+	_build_upgrade_overlay()
 
 func _build_title_screen() -> void:
 	title_overlay = ColorRect.new()
@@ -617,9 +619,12 @@ func _build_shop_overlay() -> void:
 	var privacy := _menu_button("PRIVACY OPTIONS", Color(0.35, 0.55, 0.72))
 	privacy.pressed.connect(_open_privacy_options)
 	stack.add_child(privacy)
-	shop_message_label = _label("TOKENS: %d  •  ALLIES: %d/2" % [second_wind_tokens, owned_allies.size()], 12, Color(0.72, 0.82, 0.9))
+	shop_message_label = _label("TOKENS: %d  •  ALLIES: %d/4" % [second_wind_tokens, owned_allies.size()], 12, Color(0.72, 0.82, 0.9))
 	shop_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(shop_message_label)
+	var upgrades := _menu_button("UPGRADE LAB  •  POWER UP", Color(0.72, 0.48, 1.0))
+	upgrades.pressed.connect(_open_upgrade_lab)
+	stack.add_child(upgrades)
 	var close := _menu_button("CLOSE SHOP", Color(0.18, 0.88, 0.72))
 	close.pressed.connect(_close_shop)
 	stack.add_child(close)
@@ -693,6 +698,7 @@ func _spawn_ally(ally_type: int) -> void:
 	ally.name = ["BladeAlly", "MedicAlly", "GuardianAlly", "RangerAlly"][ally_type]
 	ally.set("ally_type", ally_type)
 	ally.set("leader", player)
+	_apply_ally_upgrades(ally, ally_type)
 	ally.position = player.position + Vector3(-1.4 if allies.size() == 0 else 1.4, 0.15, 1.2)
 	ally.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(ally)
@@ -1053,6 +1059,8 @@ func _load_profile() -> void:
 	total_coins = maxi(0, int(profile.get_value("economy", "coins", 0)))
 	second_wind_tokens = clampi(int(profile.get_value("economy", "revive_tokens", 0)), 0, MAX_REVIVE_TOKENS)
 	owned_allies.clear()
+	fighter_upgrades = profile.get_value("upgrades", "fighters", {})
+	ally_upgrades = profile.get_value("upgrades", "allies", {})
 	for ally_type in profile.get_value("progress", "owned_allies", []):
 		var ally_id := int(ally_type)
 		if ally_id >= 0 and ally_id <= 3 and not owned_allies.has(ally_id):
@@ -1064,6 +1072,8 @@ func _save_profile() -> void:
 	profile.set_value("economy", "coins", maxi(0, total_coins))
 	profile.set_value("economy", "revive_tokens", clampi(second_wind_tokens, 0, MAX_REVIVE_TOKENS))
 	profile.set_value("progress", "owned_allies", owned_allies)
+	profile.set_value("upgrades", "fighters", fighter_upgrades)
+	profile.set_value("upgrades", "allies", ally_upgrades)
 	profile.set_value("progress", "best_wave", maxi(wave_number, int(profile.get_value("progress", "best_wave", 1))))
 	profile.set_value("progress", "total_score", maxi(total_score, int(profile.get_value("progress", "total_score", 0))))
 	profile.save(PROFILE_PATH)
