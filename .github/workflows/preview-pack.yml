@@ -1,0 +1,53 @@
+name: Preview Asset Pack
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - "scripts/fighter.gd"
+      - "scripts/enemy.gd"
+      - "scripts/preview_gallery.gd"
+      - "scenes/preview_gallery.tscn"
+      - "scripts/generate_preview_audio.py"
+      - "preview-pack/**"
+      - ".github/workflows/preview-pack.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  package-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Godot 4.8
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.8.0
+          use-dotnet: false
+      - name: Validate game and gallery scripts
+        run: |
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-preview.log
+          if grep -Eq "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script" /tmp/godot-preview.log; then
+            exit 1
+          fi
+      - name: Generate original preview soundtrack
+        run: python3 scripts/generate_preview_audio.py
+      - name: Assemble preview pack
+        run: |
+          mkdir -p preview-pack/source preview-pack/scenes
+          cp scripts/fighter.gd scripts/enemy.gd scripts/ally.gd preview-pack/source/
+          cp scripts/preview_gallery.gd preview-pack/source/
+          cp scenes/preview_gallery.tscn preview-pack/scenes/
+          cp README_PREVIEW.md preview-pack/README.md
+          cd preview-pack
+          zip -r ../StickmanChaos-Preview-Pack.zip .
+      - name: Upload preview ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: StickmanChaos-Preview-Pack
+          path: StickmanChaos-Preview-Pack.zip
+          if-no-files-found: error
+          retention-days: 30
