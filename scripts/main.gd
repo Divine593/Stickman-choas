@@ -334,11 +334,13 @@ func _build_title_screen() -> void:
 		"PHANTOM  •  PHASE STEP",
 		"SENTINEL  •  BARRIER",
 		"VOLT  •  CHAIN LIGHTNING",
-		"REAPER  •  LIFE DRAIN"
+		"REAPER  •  LIFE DRAIN",
+		"VELOCITY  •  SPEED BURST"
 	]
 	var colors := [
 		Color(0.18, 0.88, 0.72), Color(1.0, 0.62, 0.2), Color(0.68, 0.42, 1.0),
-		Color(0.25, 0.68, 1.0), Color(0.3, 0.78, 1.0), Color(0.95, 0.18, 0.35)
+		Color(0.25, 0.68, 1.0), Color(0.3, 0.78, 1.0), Color(0.95, 0.18, 0.35),
+		Color(0.72, 1.0, 0.22)
 	]
 	for i in range(names.size()):
 		var choice := _menu_button(names[i], colors[i])
@@ -352,12 +354,13 @@ func _build_title_screen() -> void:
 	_select_fighter(selected_fighter_style)
 
 func _select_fighter(style_index: int) -> void:
-	selected_fighter_style = clampi(style_index, 0, 5)
+	selected_fighter_style = clampi(style_index, 0, 6)
 	for i in range(fighter_choice_buttons.size()):
 		var button := fighter_choice_buttons[i]
 		var base_text := [
 			"VANGUARD  •  SHOCKWAVE", "STRIKER  •  OVERDRIVE", "PHANTOM  •  PHASE STEP",
-			"SENTINEL  •  BARRIER", "VOLT  •  CHAIN LIGHTNING", "REAPER  •  LIFE DRAIN"
+			"SENTINEL  •  BARRIER", "VOLT  •  CHAIN LIGHTNING", "REAPER  •  LIFE DRAIN",
+			"VELOCITY  •  SPEED BURST"
 		][i]
 		button.text = ("✓  " if i == selected_fighter_style else "     ") + base_text
 
