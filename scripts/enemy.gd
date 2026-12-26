@@ -191,9 +191,22 @@ func _resolve_attack() -> void:
 	elif enemy_type == 4 and not is_boss:
 		_spawn_bomber_blast()
 		take_damage(health + 1.0)
-	elif is_boss and boss_title == "STORM EMPRESS":
-		_spawn_enemy_projectile(target, attack_damage * 1.25, Color(0.62, 0.68, 1.0))
+	elif is_boss and (boss_title == "STORM EMPRESS" or boss_title == "VOLT TYRANT"):
+		var bolt_color := Color(0.62, 0.68, 1.0) if boss_title == "STORM EMPRESS" else Color(0.2, 0.9, 1.0)
+		var bolt_damage := attack_damage * 1.25 if boss_title == "STORM EMPRESS" else attack_damage * 1.15
+		_spawn_enemy_projectile(target, bolt_damage, bolt_color)
 		_spawn_boss_slam_effect()
+	elif is_boss and boss_title == "VOID REAPER":
+		var drained := 0.0
+		for unit in get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("allies"):
+			if is_instance_valid(unit) and unit is Node3D and unit.has_method("take_damage"):
+				if unit.global_position.distance_to(global_position) <= 4.2:
+					unit.take_damage(attack_damage, (unit.global_position - global_position).normalized() * 1.2)
+					drained += attack_damage
+		if drained > 0.0:
+			health = minf(max_health, health + drained * 0.32)
+			health_changed.emit(health, max_health)
+		_spawn_boss_phase_burst()
 	elif is_boss:
 		var blast_radius := 5.2 if boss_title == "FROST COLOSSUS" else 4.7
 		var blast_damage := attack_damage * 1.2 if boss_title == "ASHEN OVERLORD" else attack_damage
