@@ -19,6 +19,7 @@ var wave_label: Label
 var defeated_count := 0
 var wave_number := 1
 var total_score := 0
+var mobile_directions: Dictionary = {}
 
 func _ready() -> void:
 	_build_world()
@@ -279,12 +280,14 @@ func _build_touch_controls() -> void:
 	var right := _make_touch_button("▶", Vector2(188, -104), Vector2(72, 72), Vector2(0, 1))
 	var up := _make_touch_button("▲", Vector2(108, -184), Vector2(72, 72), Vector2(0, 1))
 	var down := _make_touch_button("▼", Vector2(108, -24), Vector2(72, 72), Vector2(0, 1))
-	left.button_down.connect(func(): player.set_mobile_move(Vector2(-1, 0)))
-	right.button_down.connect(func(): player.set_mobile_move(Vector2(1, 0)))
-	up.button_down.connect(func(): player.set_mobile_move(Vector2(0, -1)))
-	down.button_down.connect(func(): player.set_mobile_move(Vector2(0, 1)))
-	for button in [left, right, up, down]:
-		button.button_up.connect(func(): player.set_mobile_move(Vector2.ZERO))
+	left.button_down.connect(func(): _set_mobile_direction("left", Vector2(-1, 0), true))
+	left.button_up.connect(func(): _set_mobile_direction("left", Vector2(-1, 0), false))
+	right.button_down.connect(func(): _set_mobile_direction("right", Vector2(1, 0), true))
+	right.button_up.connect(func(): _set_mobile_direction("right", Vector2(1, 0), false))
+	up.button_down.connect(func(): _set_mobile_direction("up", Vector2(0, -1), true))
+	up.button_up.connect(func(): _set_mobile_direction("up", Vector2(0, -1), false))
+	down.button_down.connect(func(): _set_mobile_direction("down", Vector2(0, 1), true))
+	down.button_up.connect(func(): _set_mobile_direction("down", Vector2(0, 1), false))
 
 	var jump := _make_touch_button("JUMP", Vector2(-182, -104), Vector2(104, 72), Vector2(1, 1))
 	var attack := _make_touch_button("HIT", Vector2(-70, -104), Vector2(104, 72), Vector2(1, 1))
@@ -292,6 +295,17 @@ func _build_touch_controls() -> void:
 	jump.button_down.connect(func(): player.request_jump())
 	attack.button_down.connect(func(): player.request_attack())
 	dodge.button_down.connect(func(): player.request_dash())
+
+func _set_mobile_direction(key: String, direction: Vector2, pressed: bool) -> void:
+	if pressed:
+		mobile_directions[key] = direction
+	else:
+		mobile_directions.erase(key)
+	var combined := Vector2.ZERO
+	for value in mobile_directions.values():
+		combined += value
+	if is_instance_valid(player):
+		player.set_mobile_move(combined.limit_length())
 
 func _make_touch_button(text_value: String, offset: Vector2, size: Vector2, anchor: Vector2) -> Button:
 	var button := Button.new()
@@ -392,6 +406,7 @@ func _restart_round() -> void:
 		if is_instance_valid(enemy):
 			enemy.queue_free()
 	enemies.clear()
+	mobile_directions.clear()
 	round_over = false
 	round_started = false
 	enemy_spawn_count += 1
