@@ -89,6 +89,14 @@ func _build_stage() -> void:
 
 	# Broad combat platform with bevel-like side trim and a lit rear edge.
 	_add_box(self, Vector3(0, -0.38, 0), Vector3(22, 0.72, 5.0), Color("#27364f"), true)
+	var floor_body := StaticBody3D.new()
+	floor_body.position = Vector3(0, -0.38, 0)
+	var floor_collision := CollisionShape3D.new()
+	var floor_shape := BoxShape3D.new()
+	floor_shape.size = Vector3(22, 0.72, 5.0)
+	floor_collision.shape = floor_shape
+	floor_body.add_child(floor_collision)
+	add_child(floor_body)
 	_add_box(self, Vector3(0, -0.02, -2.46), Vector3(22, 0.13, 0.14), Color("#e39a67"), false)
 	_add_box(self, Vector3(0, -0.77, 0), Vector3(22, 0.18, 5.1), Color("#111b2d"), false)
 	for x in [-9.5, -6.0, -2.5, 2.5, 6.0, 9.5]:
@@ -397,8 +405,7 @@ func _spawn_hit_spark(at: Vector3) -> void:
 		burst.add_child(shard)
 	var tween := create_tween()
 	tween.tween_property(burst, "scale", Vector3(1.8, 1.8, 1.0), 0.16)
-	tween.tween_property(burst, "modulate", Color(1, 1, 1, 0), 0.12)
-	tween.tween_callback(burst.queue_free)
+		tween.tween_callback(burst.queue_free)
 
 func _finish_round(message: String) -> void:
 	game_over = true
