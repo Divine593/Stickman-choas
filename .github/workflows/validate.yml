@@ -2,7 +2,7 @@ name: Godot Project Validation
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, 'redesign/**' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -28,6 +28,8 @@ jobs:
         run: |
           test -f project.godot
           test -f scenes/main.tscn
+          test -f scenes/side_scroller.tscn
+          test -f scripts/side_scroller.gd
           test -f scripts/main.gd
           test -f scripts/fighter.gd
           test -f scripts/enemy.gd
