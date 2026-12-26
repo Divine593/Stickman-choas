@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - redesign/side-scrolling-vertical-slice
-    paths:
-      - Shadow_Knight_Asset_Pack.zip
   workflow_dispatch:
 
 permissions:
