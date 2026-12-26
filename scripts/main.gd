@@ -58,6 +58,7 @@ func _build_world() -> void:
 	_add_static_box(Vector3(0.0, 1.0, 12.0), Vector3(24.0, 2.0, 0.7), Color(0.12, 0.18, 0.25))
 	_add_static_box(Vector3(-12.0, 1.0, 0.0), Vector3(0.7, 2.0, 24.0), Color(0.12, 0.18, 0.25))
 	_add_static_box(Vector3(12.0, 1.0, 0.0), Vector3(0.7, 2.0, 24.0), Color(0.12, 0.18, 0.25))
+	_build_arena_floor_details()
 
 	for i in range(8):
 		var angle := TAU * float(i) / 8.0
@@ -72,6 +73,46 @@ func _build_world() -> void:
 	camera_node.fov = 58.0
 	add_child(camera_node)
 	camera = camera_node
+
+
+func _build_arena_floor_details() -> void:
+	_add_floor_ring(1.85, 1.96, Color(0.16, 0.82, 0.72), 0.035)
+	_add_floor_ring(4.75, 4.84, Color(0.12, 0.34, 0.46), 0.025)
+	_add_floor_ring(10.8, 10.9, Color(0.13, 0.28, 0.36), 0.02)
+
+	for i in range(12):
+		var angle := TAU * float(i) / 12.0
+		var line := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.035, 0.018, 2.55)
+		line.mesh = mesh
+		line.position = Vector3(cos(angle) * 3.5, -0.025, sin(angle) * 3.5)
+		line.rotation.y = -angle
+		line.material_override = _material(Color(0.11, 0.2, 0.27), 0.85)
+		add_child(line)
+
+	for i in range(4):
+		var angle := PI * 0.5 * float(i) + PI * 0.25
+		var beacon := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.42, 0.12, 0.42)
+		beacon.mesh = mesh
+		beacon.position = Vector3(cos(angle) * 9.6, 0.04, sin(angle) * 9.6)
+		beacon.material_override = _material(Color(0.92, 0.28, 0.17), 0.4, true)
+		add_child(beacon)
+
+func _add_floor_ring(inner_radius: float, outer_radius: float, color: Color, y: float) -> void:
+	var ring := MeshInstance3D.new()
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = inner_radius
+	mesh.outer_radius = outer_radius
+	mesh.rings = 64
+	mesh.ring_segments = 8
+	ring.mesh = mesh
+	ring.position.y = y
+	ring.material_override = _material(color, 0.55, true)
+	add_child(ring)
+
 
 func _add_static_box(at: Vector3, size: Vector3, color: Color) -> void:
 	var body := StaticBody3D.new()
