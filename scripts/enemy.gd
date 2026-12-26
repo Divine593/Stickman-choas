@@ -174,8 +174,7 @@ func _select_combat_target() -> void:
 		if score < best_score:
 			best_score = score
 			best = candidate
-	if is_instance_valid(best):
-		target = best
+	target = best
 
 func _apply_gravity(delta: float) -> void:
 	if not is_on_floor():
@@ -192,12 +191,22 @@ func _resolve_attack() -> void:
 	elif enemy_type == 4 and not is_boss:
 		_spawn_bomber_blast()
 		take_damage(health + 1.0)
-	else:
-		var hit_radius := 4.7 if is_boss else attack_reach + 0.25
-		if offset.length() <= hit_radius:
-			target.take_damage(attack_damage, direction * (2.0 if is_boss else 1.0))
-	if is_boss:
+	elif is_boss and boss_title == "STORM EMPRESS":
+		_spawn_enemy_projectile(target, attack_damage * 1.25, Color(0.62, 0.68, 1.0))
 		_spawn_boss_slam_effect()
+	elif is_boss:
+		var blast_radius := 5.2 if boss_title == "FROST COLOSSUS" else 4.7
+		var blast_damage := attack_damage * 1.2 if boss_title == "ASHEN OVERLORD" else attack_damage
+		for unit in get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("allies"):
+			if is_instance_valid(unit) and unit is Node3D and unit.has_method("take_damage"):
+				if unit.global_position.distance_to(global_position) <= blast_radius:
+					var push: Vector3 = unit.global_position - global_position
+					push.y = 0.0
+					unit.take_damage(blast_damage, push.normalized() * 2.0)
+		_spawn_boss_slam_effect()
+	else:
+		if offset.length() <= attack_reach + 0.25:
+			target.take_damage(attack_damage, direction)
 	if right_arm:
 		right_arm.rotation.x = 0.65
 	if is_instance_valid(boss_telegraph):
@@ -341,10 +350,11 @@ func _build_visual() -> void:
 	visual.add_child(head_instance)
 
 	var core_color := Color(1.0, 0.45, 0.12)
-	if is_boss and boss_title == "VOLT TYRANT":
-		core_color = Color(0.2, 0.9, 1.0)
+	if is_boss:
+		if boss_title == "VOLT TYRANT":
+			core_color = Color(0.2, 0.9, 1.0)
 		elif boss_title == "VOID REAPER":
-		core_color = Color(0.82, 0.32, 1.0)
+			core_color = Color(0.82, 0.32, 1.0)
 		elif boss_title == "FROST COLOSSUS":
 			core_color = Color(0.55, 0.92, 1.0)
 		elif boss_title == "ASHEN OVERLORD":
