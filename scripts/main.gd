@@ -47,6 +47,10 @@ const MAX_REVIVE_TOKENS := 3
 const PROFILE_PATH := "user://stickman_chaos_profile.cfg"
 var mobile_directions: Dictionary = {}
 var pause_overlay: ColorRect
+var settings_overlay: ColorRect
+var music_volume := 0.65
+var sfx_volume := 0.85
+var settings_config := ConfigFile.new()
 var pause_button: Button
 var dodge_button: Button
 var special_buttons: Array[Button] = []
@@ -59,6 +63,7 @@ var total_enemy_max_health := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_load_profile()
+	_load_settings()
 	var audio_manager := AudioManagerScript.new()
 	audio_manager.name = "AudioManager"
 	add_child(audio_manager)
@@ -396,6 +401,7 @@ func _build_hud() -> void:
 
 	_build_touch_controls()
 	_build_pause_overlay()
+	_build_settings_overlay()
 	_build_shop_overlay()
 
 func _build_title_screen() -> void:
@@ -461,6 +467,18 @@ func _build_title_screen() -> void:
 	start.pressed.connect(_begin_game)
 	stack.add_child(start)
 	_select_fighter(selected_fighter_style)
+	var settings_button := _menu_button("⚙  SETTINGS", Color(0.35, 0.65, 0.82))
+	settings_button.anchor_left = 1.0
+	settings_button.anchor_right = 1.0
+	settings_button.anchor_top = 1.0
+	settings_button.anchor_bottom = 1.0
+	settings_button.offset_left = -170
+	settings_button.offset_right = -20
+	settings_button.offset_top = -66
+	settings_button.offset_bottom = -18
+	settings_button.custom_minimum_size = Vector2(150, 48)
+	settings_button.pressed.connect(_open_settings)
+	title_overlay.add_child(settings_button)
 
 func _select_fighter(style_index: int) -> void:
 	selected_fighter_style = clampi(style_index, 0, 8)
@@ -730,9 +748,125 @@ func _build_pause_overlay() -> void:
 	var resume := _menu_button("RESUME", Color(0.18, 0.88, 0.72))
 	resume.pressed.connect(_toggle_pause)
 	stack.add_child(resume)
+	var settings := _menu_button("SETTINGS", Color(0.35, 0.65, 0.82))
+	settings.pressed.connect(_open_settings)
+	stack.add_child(settings)
 	var restart := _menu_button("RESTART WAVE", Color(0.95, 0.48, 0.22))
 	restart.pressed.connect(_restart_round)
 	stack.add_child(restart)
+
+
+func _build_settings_overlay() -> void:
+	settings_overlay = ColorRect.new()
+	settings_overlay.name = "SettingsOverlay"
+	settings_overlay.color = Color(0.004, 0.01, 0.025, 0.94)
+	settings_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	settings_overlay.visible = false
+	settings_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	settings_overlay.process_mode = Node.PROCESS_MODE_ALWAYS
+	hud.add_child(settings_overlay)
+	var panel := PanelContainer.new()
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -190
+	panel.offset_right = 190
+	panel.offset_top = -235
+	panel.offset_bottom = 235
+	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.025, 0.045, 0.075, 0.99), Color(0.18, 0.88, 0.72, 0.95)))
+	settings_overlay.add_child(panel)
+	var stack := VBoxContainer.new()
+	stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.add_theme_constant_override("separation", 14)
+	panel.add_child(stack)
+	var heading := _label("GAME SETTINGS", 27, Color(0.94, 0.98, 1.0))
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(heading)
+	var note := _label("AUDIO • GAMEPLAY", 12, Color(0.55, 0.78, 0.82))
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(note)
+	_add_volume_control(stack, "MUSIC VOLUME", music_volume, "music")
+	_add_volume_control(stack, "SOUND EFFECTS", sfx_volume, "sfx")
+	var reset := _menu_button("RESET AUDIO", Color(0.95, 0.48, 0.22))
+	reset.pressed.connect(_reset_audio_settings)
+	stack.add_child(reset)
+	var close := _menu_button("SAVE & CLOSE", Color(0.18, 0.88, 0.72))
+	close.pressed.connect(_close_settings)
+	stack.add_child(close)
+
+func _add_volume_control(parent: VBoxContainer, caption: String, initial: float, key: String) -> void:
+	var label := _label("%s  •  %d%%" % [caption, int(initial * 100.0)], 14, Color(0.88, 0.93, 0.98))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	parent.add_child(label)
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.value = initial
+	slider.custom_minimum_size = Vector2(270, 30)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.value_changed.connect(func(value: float):
+		label.text = "%s  •  %d%%" % [caption, int(value * 100.0)]
+		_set_audio_setting(key, value)
+	)
+	parent.add_child(slider)
+
+func _set_audio_setting(key: String, value: float) -> void:
+	if key == "music":
+		music_volume = value
+	else:
+		sfx_volume = value
+	_apply_audio_settings()
+	_save_settings()
+
+func _apply_audio_settings() -> void:
+	var manager := get_node_or_null("AudioManager")
+	if manager:
+		if manager.has_method("set_music_volume"):
+			manager.set_music_volume(music_volume)
+		if manager.has_method("set_sfx_volume"):
+			manager.set_sfx_volume(sfx_volume)
+
+func _load_settings() -> void:
+	settings_config.load("user://stickman_chaos_settings.cfg")
+	music_volume = clampf(float(settings_config.get_value("audio", "music", 0.65)), 0.0, 1.0)
+	sfx_volume = clampf(float(settings_config.get_value("audio", "sfx", 0.85)), 0.0, 1.0)
+
+func _save_settings() -> void:
+	settings_config.set_value("audio", "music", music_volume)
+	settings_config.set_value("audio", "sfx", sfx_volume)
+	settings_config.save("user://stickman_chaos_settings.cfg")
+
+func _reset_audio_settings() -> void:
+	music_volume = 0.65
+	sfx_volume = 0.85
+	_apply_audio_settings()
+	_save_settings()
+	if is_instance_valid(settings_overlay):
+		settings_overlay.queue_free()
+		settings_overlay = null
+		_build_settings_overlay()
+	_open_settings()
+
+func _open_settings() -> void:
+	if not is_instance_valid(settings_overlay):
+		return
+	settings_overlay.visible = true
+	settings_overlay.move_to_front()
+	_apply_audio_settings()
+	if not is_paused and not (is_instance_valid(title_overlay) and title_overlay.visible):
+		get_tree().paused = true
+
+func _close_settings() -> void:
+	if is_instance_valid(settings_overlay):
+		settings_overlay.visible = false
+	if is_paused:
+		get_tree().paused = true
+	elif is_instance_valid(title_overlay) and title_overlay.visible:
+		get_tree().paused = false
+	else:
+		get_tree().paused = false
 
 func _menu_button(caption: String, accent: Color) -> Button:
 	var button := Button.new()
