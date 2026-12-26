@@ -35,6 +35,8 @@ var special_animation_timer := 0.0
 var power_buff_timer := 0.0
 var speed_boost_timer := 0.0
 var special_flash_timer := 0.0
+var upgrade_move_speed_bonus := 0.0
+var special_power_multiplier := 1.0
 @export_range(0, 8) var fighter_style := 0
 var dash_timer := 0.0
 var dash_cooldown := 0.0
@@ -67,7 +69,7 @@ func _physics_process(delta: float) -> void:
 	special_animation_timer = maxf(0.0, special_animation_timer - delta)
 	power_buff_timer = maxf(0.0, power_buff_timer - delta)
 	speed_boost_timer = maxf(0.0, speed_boost_timer - delta)
-	move_speed = 12.5 if speed_boost_timer > 0.0 else 7.0
+	move_speed = (12.5 if speed_boost_timer > 0.0 else 7.0) + upgrade_move_speed_bonus
 	special_flash_timer = maxf(0.0, special_flash_timer - delta)
 	invulnerable_timer = maxf(0.0, invulnerable_timer - delta)
 	hit_flash_timer = maxf(0.0, hit_flash_timer - delta)
@@ -304,7 +306,7 @@ func _damage_nearby(radius: float, damage: float, force: float) -> void:
 			var away: Vector3 = target.global_position - global_position
 			away.y = 0.0
 			if away.length() <= radius:
-				target.take_damage(damage, away.normalized() * force if away.length_squared() > 0.01 else facing_direction * force)
+				target.take_damage(damage * special_power_multiplier, away.normalized() * force if away.length_squared() > 0.01 else facing_direction * force)
 
 func _forward_burst(distance: float, hits: int, damage: float, color: Color) -> void:
 	var origin := global_position
@@ -316,7 +318,7 @@ func _forward_burst(distance: float, hits: int, damage: float, color: Color) -> 
 				var offset: Vector3 = target.global_position - point
 				offset.y = 0.0
 				if offset.length() <= 1.55:
-					target.take_damage(damage, facing_direction * 1.5)
+					target.take_damage(damage * special_power_multiplier, facing_direction * 1.5)
 
 func _phase_blink(distance: float, immunity: float) -> void:
 	var direction := facing_direction.normalized()
@@ -359,7 +361,7 @@ func _lightning_strike(max_targets: int, damage: float, radius: float, color: Co
 	targets.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
 	for i in range(mini(max_targets, targets.size())):
 		var target := targets[i]
-		target.take_damage(damage, (target.global_position - global_position).normalized() * 1.3)
+		target.take_damage(damage * special_power_multiplier, (target.global_position - global_position).normalized() * 1.3)
 		_spawn_lightning_arc(target.global_position + Vector3.UP * 1.2, color)
 
 func _tempest_vortex(radius: float, damage: float, color: Color) -> void:
