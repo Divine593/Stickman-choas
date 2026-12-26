@@ -25,6 +25,10 @@ var skill_flash_timer := 0.0
 var shield_timer := 0.0
 var haste_timer := 0.0
 var support_pulse_timer := 0.0
+var upgrade_attack_bonus := 0.0
+var upgrade_health_bonus := 0.0
+var upgrade_speed_bonus := 0.0
+var skill_cooldown_multiplier := 1.0
 
 const ACCENTS := [Color(1.0, 0.55, 0.18), Color(0.2, 0.72, 1.0), Color(0.3, 0.82, 0.58), Color(0.72, 0.48, 1.0)]
 const DARKS := [Color(0.12, 0.055, 0.025), Color(0.025, 0.07, 0.14), Color(0.035, 0.12, 0.075), Color(0.075, 0.035, 0.13)]
@@ -37,7 +41,8 @@ func _ready() -> void:
 		max_health = 190.0
 	elif ally_type == 3:
 		max_health = 92.0
-	health = max_health
+	health = max_health + upgrade_health_bonus
+	max_health += upgrade_health_bonus
 	if ally_type == 0:
 		move_speed = 5.8
 	elif ally_type == 1:
@@ -46,6 +51,7 @@ func _ready() -> void:
 		move_speed = 4.5
 	else:
 		move_speed = 5.5
+	move_speed += upgrade_speed_bonus
 	var collision := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.32
@@ -93,16 +99,16 @@ func _physics_process(delta: float) -> void:
 		match ally_type:
 			0:
 				_blade_whirl(enemies)
-				skill_one_timer = 8.0
+				skill_one_timer = 8.0 * skill_cooldown_multiplier
 			1:
 				_medic_burst()
-				skill_one_timer = 10.0
+				skill_one_timer = 10.0 * skill_cooldown_multiplier
 			2:
 				_guardian_bash(enemies)
-				skill_one_timer = 9.0
+				skill_one_timer = 9.0 * skill_cooldown_multiplier
 			3:
 				_ranger_volley(target)
-				skill_one_timer = 7.5
+				skill_one_timer = 7.5 * skill_cooldown_multiplier
 
 	# Skill two: stronger signature move on a longer cooldown.
 	if skill_two_timer <= 0.0:
@@ -110,18 +116,18 @@ func _physics_process(delta: float) -> void:
 			0:
 				if is_instance_valid(target) and nearest < 10.0:
 					_blade_lunge(target)
-					skill_two_timer = 17.0
+					skill_two_timer = 17.0 * skill_cooldown_multiplier
 			1:
 				_medic_revival()
-				skill_two_timer = 22.0
+				skill_two_timer = 22.0 * skill_cooldown_multiplier
 			2:
 				if is_instance_valid(target) and nearest < 9.0:
 					_guardian_aegis(enemies)
-					skill_two_timer = 20.0
+					skill_two_timer = 20.0 * skill_cooldown_multiplier
 			3:
 				if is_instance_valid(target) and nearest < 13.0:
 					_ranger_marked_shot(target)
-					skill_two_timer = 16.0
+					skill_two_timer = 16.0 * skill_cooldown_multiplier
 
 	# Skill three: a second distinct signature move for every companion.
 	# These are automatic combat decisions; no cooldown text or extra HUD is shown.
@@ -130,18 +136,18 @@ func _physics_process(delta: float) -> void:
 			0:
 				if is_instance_valid(target) and nearest < 12.0:
 					_blade_rush(enemies, target)
-					skill_three_timer = 24.0
+					skill_three_timer = 24.0 * skill_cooldown_multiplier
 			1:
 				_medic_surge()
-				skill_three_timer = 28.0
+				skill_three_timer = 28.0 * skill_cooldown_multiplier
 			2:
 				if is_instance_valid(target) and nearest < 8.0:
 					_guardian_fortress(enemies)
-					skill_three_timer = 26.0
+					skill_three_timer = 26.0 * skill_cooldown_multiplier
 			3:
 				if is_instance_valid(target) and nearest < 16.0:
 					_ranger_piercing_line(enemies, target)
-					skill_three_timer = 22.0
+					skill_three_timer = 22.0 * skill_cooldown_multiplier
 
 	# Basic attacks and formation movement.
 	var desired := _formation_position()
@@ -463,7 +469,7 @@ func _play_ally_sound(key: String, volume_db: float = 0.0, pitch: float = 1.0) -
 		manager.play_sfx(key, volume_db, pitch)
 
 func ally_damage() -> float:
-	return [19.0, 8.0, 17.0, 16.0][ally_type]
+	return [19.0, 8.0, 17.0, 16.0][ally_type] + upgrade_attack_bonus
 
 func _play_attack_pose(powerful: bool = false) -> void:
 	if visual:
