@@ -24,9 +24,10 @@ Desktop controls:
 - WASD / arrow keys: move
 - Space: jump
 - J: attack
+- Shift: dodge (brief damage immunity; cooldown applies)
 - R: restart after a round ends
 
-On-screen controls are available for Android touch testing.
+On-screen controls are available for Android touch testing: directional pad, jump, hit and dodge.
 
 ## Project principles
 
@@ -39,7 +40,7 @@ On-screen controls are available for Android touch testing.
 ## Roadmap
 
 - [x] Project foundation and engine configuration
-- [ ] Playable arena combat vertical slice
+- [ ] Playable arena combat vertical slice (under development: movement, melee, enemy wind-up attacks, dodge, round loop and first arena pass)
 - [ ] Character selection and fighter data
 - [ ] Campaign missions, enemy archetypes and boss encounters
 - [ ] Audio, effects, animation and visual polish
