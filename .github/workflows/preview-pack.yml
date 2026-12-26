@@ -9,7 +9,8 @@ on:
       - "scripts/enemy.gd"
       - "scripts/preview_gallery.gd"
       - "scenes/preview_gallery.tscn"
-      - "scripts/generate_preview_audio.py"
+      - "scripts/generate_combat_sfx.py"
+      - "README_PREVIEW.md"
       - "preview-pack/**"
       - ".github/workflows/preview-pack.yml"
 
