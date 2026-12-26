@@ -3,6 +3,7 @@ extends Node3D
 const FighterScript = preload("res://scripts/fighter.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
 const AllyScript = preload("res://scripts/ally.gd")
+const AudioManagerScript = preload("res://scripts/audio_manager.gd")
 
 var player: ChaosFighter
 var enemies: Array[ChaosEnemy] = []
@@ -58,6 +59,9 @@ var total_enemy_max_health := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_load_profile()
+	var audio_manager := AudioManagerScript.new()
+	audio_manager.name = "AudioManager"
+	add_child(audio_manager)
 	_setup_monetization()
 	_build_world()
 	_build_hud()
