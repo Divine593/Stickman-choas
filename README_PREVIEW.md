@@ -1,23 +1,25 @@
-# Stickman Chaos — Preview Asset Pack
+# Stickman Chaos — Preview Pack
 
-This pack contains reusable assets from the **actual Godot game project**, not unrelated concept art.
+This ZIP is intended to contain files you can actually open on Android.
 
-## Contents
-- `scenes/preview_gallery.tscn` and `scripts/preview_gallery.gd`: a standalone 3-page model viewer.
-- The gallery loads the real procedural fighter, enemy, and boss models from `scripts/fighter.gd` and `scripts/enemy.gd`.
-- `audio/stickman_chaos_cinematic_action_preview.wav`: an original 48-second cinematic action soundtrack preview generated for this project.
-- `source/`: copies of the scripts required to understand the models.
+## Audio files
+Open the WAV files in `audio/` with your phone's music/audio player:
+- `player_punch.wav` — player melee swing
+- `enemy_impact.wav` — heavier enemy/boss hit
+- `dash_whoosh.wav` — dodge/dash movement
+- `special_power.wav` — special ability activation
+- `energy_projectile.wav` — ranged attack
+- `boss_explosion.wav` — heavy blast
+- `fighter_hit.wav` — player taking damage
+- `enemy_defeat.wav` — enemy defeat
 
-## View the characters
-1. Open the full project in Godot 4.8.
-2. Open `scenes/preview_gallery.tscn`.
-3. Press F6 (Run Current Scene).
-4. Tap FIGHTERS, ENEMIES, or BOSSES to switch galleries.
+These are short combat sound-effect prototypes generated for integration testing. They are not claimed to be a finished premium sound library.
 
-The preview gallery uses the same runtime model-building code as the game. The characters are procedural 3D models, not imported Blender/FBX assets.
+## Character gallery source
+The `source/` and `scenes/` folders contain Godot project files. Android's file manager cannot open `.gd` scripts or `.tscn` scenes as pictures or 3D models. They are source files intended to be opened in Godot 4.8. The gallery scene loads the actual procedural fighter, enemy and boss models from the game.
 
-## Audio
-Play `audio/stickman_chaos_arena_loop.wav` in any audio player. This is a preview soundtrack asset; it has not yet been approved or integrated into the game's live audio mix.
+## Music
+No background soundtrack is included in this pack. The previous synthesized music preview was rejected and should not be used as the game's soundtrack. A suitable licensed cinematic soundtrack still needs to be selected and reviewed.
 
 ## Download
-The GitHub Actions workflow **Preview Asset Pack** creates a ZIP artifact named `StickmanChaos-Preview-Pack`. Download that ZIP from the workflow run's Artifacts section. The Android APK is not included.
+Download the `StickmanChaos-Preview-Pack` ZIP artifact from the GitHub Actions run. It is separate from the Android APK.
