@@ -65,8 +65,13 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Import project
-        run: godot --headless --editor --path . --quit
+      - name: Import project and reject script errors
+        run: |
+          set -o pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-import.log
+          if grep -Eq "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script" /tmp/godot-import.log; then
+            exit 1
+          fi
 
       - name: Export debug APK
         run: |
