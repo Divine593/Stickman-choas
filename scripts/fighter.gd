@@ -21,19 +21,35 @@ var mobile_attack_requested := false
 var facing_direction := Vector3.FORWARD
 var visual: Node3D
 var body_mesh: MeshInstance3D
+var left_arm: Node3D
+var right_arm: Node3D
+var left_leg: Node3D
+var right_leg: Node3D
 var hit_flash_timer := 0.0
+var swing_timer := 0.0
+var defeated_state := false
 
 func _ready() -> void:
 	health = max_health
 	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 	floor_snap_length = 0.35
+	add_to_group("fighters")
 	_build_visual()
 	health_changed.emit(health, max_health)
 
 func _physics_process(delta: float) -> void:
+	if defeated_state:
+		velocity.x = move_toward(velocity.x, 0.0, move_speed * delta * 3.0)
+		velocity.z = move_toward(velocity.z, 0.0, move_speed * delta * 3.0)
+		if not is_on_floor():
+			velocity.y -= gravity * delta
+		move_and_slide()
+		return
+
 	attack_timer = maxf(0.0, attack_timer - delta)
 	invulnerable_timer = maxf(0.0, invulnerable_timer - delta)
 	hit_flash_timer = maxf(0.0, hit_flash_timer - delta)
+	swing_timer = maxf(0.0, swing_timer - delta)
 
 	var input_vector := move_vector
 	if input_vector.length() < 0.05:
@@ -59,8 +75,25 @@ func _physics_process(delta: float) -> void:
 		mobile_attack_requested = false
 
 	move_and_slide()
+	_update_character_motion(input_vector.length(), delta)
+
+func _update_character_motion(move_amount: float, delta: float) -> void:
+	if not visual:
+		return
+	var moving := move_amount > 0.1 and is_on_floor()
+	var gait := sin(Time.get_ticks_msec() * 0.012) * 0.48 if moving else 0.0
+	if left_arm:
+		left_arm.rotation.x = lerpf(left_arm.rotation.x, gait * 0.65, delta * 12.0)
+	if right_arm:
+		right_arm.rotation.x = lerpf(right_arm.rotation.x, -gait * 0.65, delta * 12.0)
+	if left_leg:
+		left_leg.rotation.x = lerpf(left_leg.rotation.x, -gait, delta * 12.0)
+	if right_leg:
+		right_leg.rotation.x = lerpf(right_leg.rotation.x, gait, delta * 12.0)
+	if swing_timer > 0.0 and right_arm:
+		right_arm.rotation.x = lerpf(right_arm.rotation.x, -2.0, delta * 20.0)
 	if body_mesh:
-		var target_scale := Vector3.ONE * (1.06 if hit_flash_timer > 0.0 else 1.0)
+		var target_scale := Vector3(1.06, 0.94, 1.06) if hit_flash_timer > 0.0 else Vector3.ONE
 		body_mesh.scale = body_mesh.scale.lerp(target_scale, delta * 14.0)
 
 func set_mobile_move(value: Vector2) -> void:
@@ -73,23 +106,57 @@ func request_attack() -> void:
 	mobile_attack_requested = true
 
 func perform_attack() -> void:
-	if attack_timer > 0.0 or health <= 0.0:
+	if attack_timer > 0.0 or health <= 0.0 or defeated_state:
 		return
 	attack_timer = attack_cooldown
-	var world := get_world_3d().direct_space_state
-	var from := global_position + Vector3.UP * 1.0
-	var to := from + facing_direction * attack_range
-	var query := PhysicsRayQueryParameters3D.create(from, to)
+	swing_timer = 0.2
+	_face_nearest_opponent()
+
+	var sphere := SphereShape3D.new()
+	sphere.radius = 1.05
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = sphere
+	query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * 1.05 + facing_direction * 1.05)
 	query.exclude = [get_rid()]
-	query.collide_with_areas = true
-	var result := world.intersect_ray(query)
-	if not result.is_empty():
-		var target: Object = result.get("collider")
-		if target and target.has_method("take_damage"):
-			target.take_damage(attack_damage, facing_direction)
+	query.collision_mask = 1
+	query.collide_with_areas = false
+	var hits := get_world_3d().direct_space_state.intersect_shape(query, 12)
+	var hit_ids: Dictionary = {}
+	for hit in hits:
+		var target: Object = hit.get("collider")
+		if target == null or not target.has_method("take_damage"):
+			continue
+		var target_id := target.get_instance_id()
+		if hit_ids.has(target_id):
+			continue
+		hit_ids[target_id] = true
+		var target_position: Vector3 = target.global_position
+		var direction := target_position - global_position
+		direction.y = 0.0
+		if direction.length_squared() > 0.001 and direction.normalized().dot(facing_direction) < -0.05:
+			continue
+		target.take_damage(attack_damage, facing_direction)
+
+func _face_nearest_opponent() -> void:
+	var nearest: Node3D = null
+	var nearest_distance := attack_range + 1.0
+	for candidate in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(candidate) or not candidate is Node3D:
+			continue
+		var offset: Vector3 = candidate.global_position - global_position
+		offset.y = 0.0
+		var distance := offset.length()
+		if distance < nearest_distance and distance > 0.05:
+			nearest = candidate
+			nearest_distance = distance
+	if nearest:
+		var aim: Vector3 = nearest.global_position - global_position
+		aim.y = 0.0
+		facing_direction = aim.normalized()
+		visual.rotation.y = atan2(-facing_direction.x, -facing_direction.z)
 
 func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
-	if invulnerable_timer > 0.0 or health <= 0.0:
+	if invulnerable_timer > 0.0 or health <= 0.0 or defeated_state:
 		return
 	health = maxf(0.0, health - amount)
 	invulnerable_timer = 0.32
@@ -97,6 +164,7 @@ func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
 	velocity += knockback * 3.0
 	health_changed.emit(health, max_health)
 	if health <= 0.0:
+		defeated_state = true
 		defeated.emit()
 
 func _build_visual() -> void:
@@ -104,18 +172,34 @@ func _build_visual() -> void:
 	visual.name = "Visual"
 	add_child(visual)
 
-	var dark_material := _material(Color(0.035, 0.055, 0.09))
-	var accent_material := _material(Color(0.18, 0.88, 0.72))
+	var dark_material := _material(Color(0.025, 0.04, 0.065))
+	var accent_material := _material(Color(0.12, 0.86, 0.72))
 	var joint_material := _material(Color(0.12, 0.18, 0.24))
+	var trim_material := _material(Color(0.82, 0.96, 0.92))
 
 	body_mesh = _mesh_capsule(0.34, 0.78, accent_material, Vector3(0.0, 1.05, 0.0))
 	body_mesh.name = "Torso"
 	visual.add_child(body_mesh)
 	_add_sphere(visual, 0.29, dark_material, Vector3(0.0, 1.78, 0.0))
-	_add_box(visual, Vector3(0.16, 0.62, 0.18), joint_material, Vector3(-0.42, 0.92, 0.0))
-	_add_box(visual, Vector3(0.16, 0.62, 0.18), joint_material, Vector3(0.42, 0.92, 0.0))
-	_add_box(visual, Vector3(0.19, 0.66, 0.22), dark_material, Vector3(-0.17, 0.38, 0.0))
-	_add_box(visual, Vector3(0.19, 0.66, 0.22), dark_material, Vector3(0.17, 0.38, 0.0))
+	_add_sphere(visual, 0.09, trim_material, Vector3(0.0, 1.82, -0.255))
+
+	left_arm = _add_limb(visual, Vector3(-0.42, 1.35, 0.0), Vector3(0.16, 0.62, 0.18), joint_material)
+	right_arm = _add_limb(visual, Vector3(0.42, 1.35, 0.0), Vector3(0.16, 0.62, 0.18), joint_material)
+	left_leg = _add_limb(visual, Vector3(-0.17, 0.68, 0.0), Vector3(0.19, 0.66, 0.22), dark_material)
+	right_leg = _add_limb(visual, Vector3(0.17, 0.68, 0.0), Vector3(0.19, 0.66, 0.22), dark_material)
+
+func _add_limb(parent: Node3D, at: Vector3, size: Vector3, material: Material) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.position = at
+	parent.add_child(pivot)
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.position.y = -size.y * 0.5
+	pivot.add_child(instance)
+	return pivot
 
 func _material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -137,15 +221,6 @@ func _add_sphere(parent: Node3D, radius: float, material: Material, at: Vector3)
 	var mesh := SphereMesh.new()
 	mesh.radius = radius
 	mesh.height = radius * 2.0
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.material_override = material
-	instance.position = at
-	parent.add_child(instance)
-
-func _add_box(parent: Node3D, size: Vector3, material: Material, at: Vector3) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.material_override = material
