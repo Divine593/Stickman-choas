@@ -24,7 +24,7 @@ request = urllib.request.Request(
 with urllib.request.urlopen(request, timeout=45) as response:
     page = response.read().decode("utf-8", "replace")
 
-page = html.unescape(page).replace(r"\\/", "/")
+page = html.unescape(page).replace(r"\/", "/")
 patterns = [
     r'https?://cdn\.pixabay\.com/audio/[^"\'<>\\\s]+?\.mp3(?:\?[^"\'<>\\\s]*)?',
     r'//cdn\.pixabay\.com/audio/[^"\'<>\\\s]+?\.mp3(?:\?[^"\'<>\\\s]*)?',
@@ -34,7 +34,7 @@ for pattern in patterns:
     candidates.extend(re.findall(pattern, page, flags=re.IGNORECASE))
 urls = []
 for candidate in candidates:
-    candidate = candidate.replace(r"\\u0026", "&").replace("&amp;", "&")
+    candidate = candidate.replace(r"\u0026", "&").replace("&amp;", "&")
     if candidate.startswith("//"):
         candidate = "https:" + candidate
     if candidate not in urls:
@@ -42,7 +42,7 @@ for candidate in candidates:
 
 if not urls:
     # Pixabay sometimes exposes the source as a JSON-escaped audio URL.
-    decoded = page.replace(r"\\u002F", "/").replace(r"\\u003A", ":")
+    decoded = page.replace(r"\u002F", "/").replace(r"\u003A", ":")
     candidates = re.findall(
         r'https?://cdn\.pixabay\.com/audio/[^"\'<>\\\s]+?\.mp3',
         decoded,
