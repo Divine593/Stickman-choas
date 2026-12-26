@@ -124,7 +124,7 @@ func _enable_ads_if_consent_allows() -> void:
 	var consent = _admob.get_consent_status()
 	if consent == null:
 		return
-	var status := consent.to_status_string()
+	var status: String = consent.to_status_string()
 	_ads_allowed = status == "NOT_REQUIRED" or status == "OBTAINED"
 	if not _ads_allowed:
 		return
