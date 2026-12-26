@@ -19,6 +19,9 @@ var wave_label: Label
 var defeated_count := 0
 var wave_number := 1
 var total_score := 0
+var total_coins := 0
+var coin_label: Label
+const PROFILE_PATH := "user://stickman_chaos_profile.cfg"
 var mobile_directions: Dictionary = {}
 var pause_overlay: ColorRect
 var pause_button: Button
@@ -29,6 +32,7 @@ var selected_fighter_style := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_load_profile()
 	_build_world()
 	_build_hud()
 	_build_title_screen()
@@ -277,6 +281,8 @@ func _build_hud() -> void:
 	score_stack.add_child(wave_label)
 	score_label = _label("SCORE  000000", 17, Color(0.94, 0.97, 1.0))
 	score_stack.add_child(score_label)
+	coin_label = _label("COINS  %05d" % total_coins, 13, Color(0.72, 1.0, 0.72))
+	score_stack.add_child(coin_label)
 
 	status_label = _label("GET READY", 20, Color(0.94, 0.97, 1.0))
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -536,10 +542,14 @@ func _on_player_defeated() -> void:
 func _on_enemy_defeated() -> void:
 	defeated_count += 1
 	total_score += 100
+	total_coins += 10
+	_save_profile()
 	_update_scoreboard()
 	_prune_enemies()
 
 func _update_scoreboard() -> void:
+	if is_instance_valid(coin_label):
+		coin_label.text = "COINS  %05d" % total_coins
 	if is_instance_valid(wave_label):
 		wave_label.text = "WAVE %02d  •  %d / %d" % [wave_number, defeated_count, enemy_spawn_count]
 	if is_instance_valid(score_label):
@@ -549,9 +559,27 @@ func _finish_round(won: bool) -> void:
 	if round_over:
 		return
 	round_over = true
+	if won:
+		total_coins += 25
+		_save_profile()
+	_update_scoreboard()
 	_update_status("ARENA CLEARED  •  TAP RESTART" if won else "DEFEATED  •  TAP RESTART")
 	restart_button = _make_touch_button("RESTART", Vector2(-92, -84), Vector2(184, 64), Vector2(0.5, 0.5))
 	restart_button.pressed.connect(_restart_round)
+
+func _load_profile() -> void:
+	var profile := ConfigFile.new()
+	if profile.load(PROFILE_PATH) != OK:
+		total_coins = 0
+		return
+	total_coins = maxi(0, int(profile.get_value("economy", "coins", 0)))
+
+func _save_profile() -> void:
+	var profile := ConfigFile.new()
+	profile.set_value("economy", "coins", maxi(0, total_coins))
+	profile.set_value("progress", "best_wave", maxi(wave_number, int(profile.get_value("progress", "best_wave", 1))))
+	profile.set_value("progress", "total_score", maxi(total_score, int(profile.get_value("progress", "total_score", 0))))
+	profile.save(PROFILE_PATH)
 
 func _update_status(value: String) -> void:
 	if status_label:
