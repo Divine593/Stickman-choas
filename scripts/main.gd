@@ -1,0 +1,316 @@
+extends Node3D
+
+const FighterScript = preload("res://scripts/fighter.gd")
+const EnemyScript = preload("res://scripts/enemy.gd")
+
+var player: ChaosFighter
+var enemies: Array[ChaosEnemy] = []
+var hud: CanvasLayer
+var player_health_bar: ProgressBar
+var enemy_health_bar: ProgressBar
+var status_label: Label
+var round_over := false
+var round_started := false
+var enemy_spawn_count := 3
+var camera: Camera3D
+
+func _ready() -> void:
+	_build_world()
+	_spawn_player()
+	_build_hud()
+	_start_round()
+
+func _process(_delta: float) -> void:
+	if is_instance_valid(player) and is_instance_valid(camera):
+		var target_position := player.global_position + Vector3(0.0, 10.5, 11.5)
+		camera.global_position = camera.global_position.lerp(target_position, 0.08)
+		camera.look_at(player.global_position + Vector3.UP * 0.7, Vector3.UP)
+
+	_prune_enemies()
+	if round_started and not round_over and enemies.is_empty():
+		_finish_round(true)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("restart") and round_over:
+		_restart_round()
+
+func _build_world() -> void:
+	var environment := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.035, 0.047, 0.075)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.42, 0.49, 0.64)
+	env.ambient_light_energy = 0.7
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.environment = env
+	add_child(environment)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
+	sun.light_energy = 1.25
+	sun.shadow_enabled = true
+	add_child(sun)
+
+	_add_static_box(Vector3(0.0, -0.45, 0.0), Vector3(24.0, 0.8, 24.0), Color(0.10, 0.14, 0.20))
+	_add_static_box(Vector3(0.0, 1.0, -12.0), Vector3(24.0, 2.0, 0.7), Color(0.12, 0.18, 0.25))
+	_add_static_box(Vector3(0.0, 1.0, 12.0), Vector3(24.0, 2.0, 0.7), Color(0.12, 0.18, 0.25))
+	_add_static_box(Vector3(-12.0, 1.0, 0.0), Vector3(0.7, 2.0, 24.0), Color(0.12, 0.18, 0.25))
+	_add_static_box(Vector3(12.0, 1.0, 0.0), Vector3(0.7, 2.0, 24.0), Color(0.12, 0.18, 0.25))
+
+	for i in range(8):
+		var angle := TAU * float(i) / 8.0
+		var position := Vector3(cos(angle) * 8.2, 0.0, sin(angle) * 8.2)
+		_add_decorative_pillar(position)
+
+	var camera_node := Camera3D.new()
+	camera_node.name = "ArenaCamera"
+	camera_node.position = Vector3(0.0, 11.0, 12.0)
+	camera_node.rotation_degrees = Vector3(-35.0, 0.0, 0.0)
+	camera_node.current = true
+	camera_node.fov = 58.0
+	add_child(camera_node)
+	camera = camera_node
+
+func _add_static_box(at: Vector3, size: Vector3, color: Color) -> void:
+	var body := StaticBody3D.new()
+	body.position = at
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.material_override = _material(color, 0.82)
+	body.add_child(mesh)
+	add_child(body)
+
+func _add_decorative_pillar(at: Vector3) -> void:
+	var pillar := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.24
+	mesh.bottom_radius = 0.42
+	mesh.height = 2.4
+	pillar.mesh = mesh
+	pillar.position = at + Vector3.UP * 1.2
+	pillar.material_override = _material(Color(0.16, 0.25, 0.34), 0.65)
+	add_child(pillar)
+
+	var ring := MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.34
+	ring_mesh.outer_radius = 0.43
+	ring.mesh = ring_mesh
+	ring.position = at + Vector3.UP * 2.25
+	ring.material_override = _material(Color(0.18, 0.88, 0.72), 0.4, true)
+	add_child(ring)
+
+func _material(color: Color, roughness := 0.7, emission := false) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	if emission:
+		material.emission_enabled = true
+		material.emission = color
+		material.emission_energy_multiplier = 0.35
+	return material
+
+func _spawn_player() -> void:
+	player = FighterScript.new()
+	player.name = "Player"
+	player.position = Vector3(0.0, 0.15, 2.5)
+	add_child(player)
+	player.health_changed.connect(_on_player_health_changed)
+	player.defeated.connect(_on_player_defeated)
+
+	var collision := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.36
+	capsule.height = 1.9
+	collision.shape = capsule
+	player.add_child(collision)
+
+func _spawn_enemy(index: int) -> void:
+	var enemy: ChaosEnemy = EnemyScript.new()
+	enemy.name = "Enemy_%02d" % index
+	var angle := TAU * float(index) / float(enemy_spawn_count) + 0.4
+	enemy.position = Vector3(cos(angle) * 6.0, 0.15, sin(angle) * 6.0)
+	enemy.target = player
+	add_child(enemy)
+	var collision := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.36
+	capsule.height = 1.9
+	collision.shape = capsule
+	enemy.add_child(collision)
+	enemy.defeated.connect(_on_enemy_defeated)
+	enemies.append(enemy)
+
+func _start_round() -> void:
+	round_over = false
+	round_started = true
+	for i in range(enemy_spawn_count):
+		_spawn_enemy(i)
+	_update_status("ELIMINATE ALL OPPONENTS")
+
+func _prune_enemies() -> void:
+	var alive: Array[ChaosEnemy] = []
+	for enemy in enemies:
+		if is_instance_valid(enemy) and enemy.health > 0.0:
+			alive.append(enemy)
+	enemies = alive
+	if enemy_health_bar:
+		var total := 0.0
+		for enemy in enemies:
+			total += enemy.health
+		enemy_health_bar.value = total / maxf(1.0, float(enemy_spawn_count) * 70.0) * 100.0
+
+func _build_hud() -> void:
+	hud = CanvasLayer.new()
+	hud.layer = 5
+	add_child(hud)
+
+	var panel := PanelContainer.new()
+	panel.position = Vector2(22, 18)
+	panel.custom_minimum_size = Vector2(290, 94)
+	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.055, 0.09, 0.88), Color(0.18, 0.88, 0.72, 0.65)))
+	hud.add_child(panel)
+
+	var stats := VBoxContainer.new()
+	stats.add_theme_constant_override("separation", 7)
+	panel.add_child(stats)
+
+	var player_title := _label("FIGHTER", 13, Color(0.72, 0.82, 0.9))
+	stats.add_child(player_title)
+	player_health_bar = _make_bar(Color(0.18, 0.88, 0.72))
+	stats.add_child(player_health_bar)
+	var enemy_title := _label("OPPOSITION", 12, Color(0.9, 0.66, 0.62))
+	stats.add_child(enemy_title)
+	enemy_health_bar = _make_bar(Color(0.95, 0.28, 0.22))
+	stats.add_child(enemy_health_bar)
+
+	status_label = _label("GET READY", 20, Color(0.94, 0.97, 1.0))
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_label.anchor_left = 0.25
+	status_label.anchor_right = 0.75
+	status_label.anchor_top = 0.04
+	status_label.offset_bottom = 40
+	hud.add_child(status_label)
+
+	_build_touch_controls()
+
+func _build_touch_controls() -> void:
+	var left := _make_touch_button("◀", Vector2(28, -104), Vector2(72, 72), Vector2(0, 1))
+	var right := _make_touch_button("▶", Vector2(188, -104), Vector2(72, 72), Vector2(0, 1))
+	var up := _make_touch_button("▲", Vector2(108, -184), Vector2(72, 72), Vector2(0, 1))
+	var down := _make_touch_button("▼", Vector2(108, -24), Vector2(72, 72), Vector2(0, 1))
+	left.button_down.connect(func(): player.set_mobile_move(Vector2(-1, 0)))
+	right.button_down.connect(func(): player.set_mobile_move(Vector2(1, 0)))
+	up.button_down.connect(func(): player.set_mobile_move(Vector2(0, -1)))
+	down.button_down.connect(func(): player.set_mobile_move(Vector2(0, 1)))
+	for button in [left, right, up, down]:
+		button.button_up.connect(func(): player.set_mobile_move(Vector2.ZERO))
+
+	var jump := _make_touch_button("JUMP", Vector2(-182, -104), Vector2(104, 72), Vector2(1, 1))
+	var attack := _make_touch_button("HIT", Vector2(-70, -104), Vector2(104, 72), Vector2(1, 1))
+	jump.button_down.connect(func(): player.request_jump())
+	attack.button_down.connect(func(): player.request_attack())
+
+func _make_touch_button(text_value: String, offset: Vector2, size: Vector2, anchor: Vector2) -> Button:
+	var button := Button.new()
+	button.text = text_value
+	button.anchor_left = anchor.x
+	button.anchor_right = anchor.x
+	button.anchor_top = anchor.y
+	button.anchor_bottom = anchor.y
+	button.offset_left = offset.x
+	button.offset_right = offset.x + size.x
+	button.offset_top = offset.y
+	button.offset_bottom = offset.y + size.y
+	button.add_theme_font_size_override("font_size", 18)
+	button.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
+	button.add_theme_stylebox_override("normal", _panel_style(Color(0.07, 0.12, 0.18, 0.86), Color(0.18, 0.88, 0.72, 0.8)))
+	button.add_theme_stylebox_override("pressed", _panel_style(Color(0.12, 0.28, 0.3, 0.95), Color(0.35, 1.0, 0.82, 1.0)))
+	hud.add_child(button)
+	return button
+
+func _make_bar(color: Color) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(250, 12)
+	bar.max_value = 100.0
+	bar.show_percentage = false
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	fill.corner_radius_top_left = 6
+	fill.corner_radius_top_right = 6
+	fill.corner_radius_bottom_left = 6
+	fill.corner_radius_bottom_right = 6
+	bar.add_theme_stylebox_override("fill", fill)
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color(0.11, 0.16, 0.22)
+	background.corner_radius_top_left = 6
+	background.corner_radius_top_right = 6
+	background.corner_radius_bottom_left = 6
+	background.corner_radius_bottom_right = 6
+	bar.add_theme_stylebox_override("background", background)
+	return bar
+
+func _label(value: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+func _panel_style(color: Color, border_color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = border_color
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(12)
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	return style
+
+func _on_player_health_changed(current: float, maximum: float) -> void:
+	if player_health_bar:
+		player_health_bar.value = current / maximum * 100.0
+
+func _on_player_defeated() -> void:
+	_finish_round(false)
+
+func _on_enemy_defeated() -> void:
+	_prune_enemies()
+
+func _finish_round(won: bool) -> void:
+	if round_over:
+		return
+	round_over = true
+	_update_status("ARENA CLEARED  •  TAP RESTART" if won else "DEFEATED  •  TAP RESTART")
+	var restart_button := _make_touch_button("RESTART", Vector2(-92, -84), Vector2(184, 64), Vector2(0.5, 0.5))
+	restart_button.pressed.connect(_restart_round)
+
+func _update_status(value: String) -> void:
+	if status_label:
+		status_label.text = value
+
+func _restart_round() -> void:
+	if is_instance_valid(player):
+		player.queue_free()
+	for enemy in enemies:
+		if is_instance_valid(enemy):
+			enemy.queue_free()
+	enemies.clear()
+	round_over = false
+	round_started = false
+	enemy_spawn_count += 1
+	enemy_spawn_count = mini(enemy_spawn_count, 5)
+	if is_instance_valid(player):
+		player = null
+	_spawn_player()
+	_start_round()
