@@ -280,6 +280,11 @@ func _spawn_enemy(index: int, boss: bool = false) -> void:
 		enemy.attack_reach = 2.0
 		var boss_names := ["IRON WARDEN", "VOLT TYRANT", "VOID REAPER", "FROST COLOSSUS", "ASHEN OVERLORD", "STORM EMPRESS"]
 		enemy.boss_title = boss_names[(int(wave_number / 5) - 1) % boss_names.size()]
+		if enemy.boss_title == "VOLT TYRANT" or enemy.boss_title == "STORM EMPRESS":
+			enemy.attack_reach = 6.0
+			enemy.attack_windup = 0.58
+		elif enemy.boss_title == "VOID REAPER":
+			enemy.attack_reach = 2.4
 	add_child(enemy)
 	var collision := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
