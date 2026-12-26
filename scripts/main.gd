@@ -46,6 +46,7 @@ var is_paused := false
 var title_overlay: ColorRect
 var fighter_choice_buttons: Array[Button] = []
 var selected_fighter_style := 0
+var total_enemy_max_health := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -273,11 +274,13 @@ func _spawn_enemy(index: int, boss: bool = false) -> void:
 	enemy.add_child(collision)
 	enemy.defeated.connect(_on_enemy_defeated.bind(boss))
 	enemies.append(enemy)
+	total_enemy_max_health += enemy.max_health
 
 func _start_round() -> void:
 	round_over = false
 	round_started = true
 	defeated_count = 0
+	total_enemy_max_health = 0.0
 	if player_health_bar:
 		player_health_bar.value = 100.0
 	if enemy_health_bar:
@@ -302,12 +305,10 @@ func _prune_enemies() -> void:
 			alive.append(enemy)
 	enemies = alive
 	if enemy_health_bar:
-			var total := 0.0
-		var maximum := 0.0
+		var total := 0.0
 		for enemy in enemies:
 			total += enemy.health
-			maximum += enemy.max_health
-		enemy_health_bar.value = total / maxf(1.0, maximum) * 100.0
+		enemy_health_bar.value = total / maxf(1.0, total_enemy_max_health) * 100.0
 
 func _build_hud() -> void:
 	hud = CanvasLayer.new()
