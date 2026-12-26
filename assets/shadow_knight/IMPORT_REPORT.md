@@ -1,0 +1,29 @@
+# Shadow Knight asset import report
+
+- `assets/shadow_knight/IMPORT_NOTES.md` — 681 bytes
+- `assets/shadow_knight/animation_manifest.json` — 1290 bytes
+- `assets/shadow_knight/attack_01.png` — 100351 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/attack_02.png` — 101413 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/attack_03.png` — 98809 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/attack_04.png` — 113076 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/attack_05.png` — 104706 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/attack_06.png` — 115554 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/idle_01.png` — 111173 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/idle_02.png` — 110011 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/idle_03.png` — 110546 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/idle_04.png` — 109819 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/idle_05.png` — 110073 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/idle_06.png` — 111833 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/jump_01.png` — 98134 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/jump_02.png` — 93429 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/jump_03.png` — 90402 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/jump_04.png` — 91499 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/jump_05.png` — 94634 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/jump_06.png` — 98748 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/run_01.png` — 96886 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/run_02.png` — 94202 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/run_03.png` — 95137 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/run_04.png` — 93762 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/run_05.png` — 90953 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/run_06.png` — 91425 bytes; PNG 256x256 RGBA; transparent pixels: 65536
+- `assets/shadow_knight/shadow_knight_atlas.png` — 1762582 bytes; PNG 1536x1024 RGBA; transparent pixels: 1572864

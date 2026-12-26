@@ -1,0 +1,68 @@
+{
+  "character": "Shadow Knight",
+  "source_size": [
+    1536,
+    1024
+  ],
+  "frame_size": [
+    256,
+    256
+  ],
+  "columns": 6,
+  "rows": 4,
+  "animations": {
+    "idle": {
+      "frames": [
+        "idle_01.png",
+        "idle_02.png",
+        "idle_03.png",
+        "idle_04.png",
+        "idle_05.png",
+        "idle_06.png"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "run": {
+      "frames": [
+        "run_01.png",
+        "run_02.png",
+        "run_03.png",
+        "run_04.png",
+        "run_05.png",
+        "run_06.png"
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "jump": {
+      "frames": [
+        "jump_01.png",
+        "jump_02.png",
+        "jump_03.png",
+        "jump_04.png",
+        "jump_05.png",
+        "jump_06.png"
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "attack": {
+      "frames": [
+        "attack_01.png",
+        "attack_02.png",
+        "attack_03.png",
+        "attack_04.png",
+        "attack_05.png",
+        "attack_06.png"
+      ],
+      "fps": 14,
+      "loop": false
+    }
+  },
+  "notes": [
+    "Frames are exact 256x256 crops from generated 6x4 sheet.",
+    "PNG alpha channel preserved; faint alpha noise below 3/255 removed.",
+    "Review attack timing and per-frame pivots in Godot before shipping."
+  ]
+}
