@@ -418,7 +418,7 @@ func _select_fighter(style_index: int) -> void:
 	selected_fighter_style = clampi(style_index, 0, 6)
 	for i in range(fighter_choice_buttons.size()):
 		var button := fighter_choice_buttons[i]
-		var base_text := [
+		var base_text: String = [
 			"VANGUARD  •  SHOCKWAVE", "STRIKER  •  OVERDRIVE", "PHANTOM  •  PHASE STEP",
 			"SENTINEL  •  BARRIER", "VOLT  •  CHAIN LIGHTNING", "REAPER  •  LIFE DRAIN",
 			"VELOCITY  •  SPEED BURST"
