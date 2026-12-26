@@ -46,7 +46,14 @@ On-screen controls are available for Android touch testing: directional pad, jum
 - [ ] Audio, effects, animation and visual polish
 - [ ] Save data, settings and accessibility
 - [ ] Android export, device profiling and QA
-- [ ] Online/offline architecture and monetization plan (documented in docs/ONLINE_MONETIZATION_ARCHITECTURE.md)\n- [ ] Google Mobile Ads Android integration, consent flow and rewarded placements\n- [ ] Optional Play Billing cosmetics and remove-interstitials purchase\n- [ ] Store compliance, privacy policy and carefully placed monetization
+- [x] Online/offline architecture and monetization plan (docs/ONLINE_MONETIZATION_ARCHITECTURE.md)
+- [x] Local coin economy, revive-token shop and persistent profile
+- [x] Rewarded-ad shop placement and consent-gated AdMob manager (test configuration only)
+- [ ] Physical Android AdMob test with test inventory and consent verification
+- [ ] Production AdMob app/ad unit IDs and privacy policy
+- [ ] Optional Play Billing cosmetics and remove-interstitials purchase
+- [ ] Optional Play Billing cosmetics and remove-interstitials purchase
+- [ ] Store compliance, privacy policy and carefully placed monetization
 
 ## Honest build status
 
