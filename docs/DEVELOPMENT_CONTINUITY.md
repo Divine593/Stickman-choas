@@ -75,7 +75,7 @@ This file is the source-of-truth handover for future development sessions. Updat
 
 ## Next priorities — preserve order and validate each
 
-1. Resolve the 78 MB vs 35.3 MB artifact discrepancy by measuring actual ZIP and extracted APK sizes from retained historical/current artifacts. Record exact bytes and commit IDs.
+1. Inspect and measure future APK and artifact ZIP sizes separately; retain exact bytes and commit IDs. The 80.91 MB APK screenshot resolves the earlier confusion.
 2. Verify whether the current APK contains retribution.mp3 and the 18 SFX files; inspect the final exported APK rather than relying only on workflow step success.
 3. Get the user to install and test the current build on their phone. Collect issues from fighter selection, touch controls, combat, allies, boss fights, audio, save/load and performance before making broad gameplay changes.
 4. Improve the visual production pipeline with real, licensed assets: distinct fighter/boss models or meshes, animation sets, richer arenas, materials, lighting and impact VFX. Prioritize actual quality over file size.
