@@ -12,6 +12,9 @@ signal defeated
 @export var attack_windup: float = 0.32
 
 var is_boss := false
+var enemy_type := 0
+var retarget_timer := 0.0
+var projectile_color := Color(1.0, 0.35, 0.18)
 var boss_title := "IRON WARDEN"
 var boss_phase_two := false
 var boss_telegraph: MeshInstance3D
@@ -31,6 +34,7 @@ var defeated_state := false
 
 func _ready() -> void:
 	add_to_group("enemies")
+	_apply_archetype()
 	health = max_health
 	_build_visual()
 	health_changed.emit(health, max_health)
@@ -49,6 +53,10 @@ func _physics_process(delta: float) -> void:
 		_spawn_boss_phase_burst()
 
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
+	retarget_timer = maxf(0.0, retarget_timer - delta)
+	if retarget_timer <= 0.0:
+		_select_combat_target()
+		retarget_timer = 0.48
 	hit_flash_timer = maxf(0.0, hit_flash_timer - delta)
 
 	if not is_instance_valid(target) or health <= 0.0:
@@ -97,6 +105,78 @@ func _physics_process(delta: float) -> void:
 	if core_material and windup_timer <= 0.0:
 		core_material.emission_enabled = false
 
+func _apply_archetype() -> void:
+	if is_boss:
+		return
+	match enemy_type:
+		0: # Raider: balanced frontline fighter.
+			max_health = 70.0
+			move_speed = 3.6
+			attack_damage = 9.0
+			attack_reach = 1.55
+			attack_interval = 1.35
+			projectile_color = Color(1.0, 0.34, 0.16)
+		1: # Runner: fragile but relentless flanker.
+			max_health = 48.0
+			move_speed = 5.7
+			attack_damage = 7.0
+			attack_reach = 1.35
+			attack_interval = 0.92
+			projectile_color = Color(1.0, 0.78, 0.18)
+		2: # Brute: slow, armoured and punishing.
+			max_health = 155.0
+			move_speed = 2.45
+			attack_damage = 17.0
+			attack_reach = 1.9
+			attack_interval = 1.85
+			projectile_color = Color(0.75, 0.28, 0.18)
+		3: # Ranger: keeps distance and fires energy bolts.
+			max_health = 62.0
+			move_speed = 3.0
+			attack_damage = 11.0
+			attack_reach = 6.2
+			attack_interval = 1.65
+			attack_windup = 0.55
+			projectile_color = Color(0.3, 0.82, 1.0)
+		4: # Bomber: rushes the squad and detonates at close range.
+			max_health = 58.0
+			move_speed = 4.35
+			attack_damage = 22.0
+			attack_reach = 1.5
+			attack_interval = 99.0
+			projectile_color = Color(1.0, 0.22, 0.08)
+
+func _select_combat_target() -> void:
+	var best: Node3D = null
+	var best_score := INF
+	var candidates: Array[Node] = []
+	for unit in get_tree().get_nodes_in_group("player"):
+		if is_instance_valid(unit):
+			candidates.append(unit)
+	for unit in get_tree().get_nodes_in_group("allies"):
+		if is_instance_valid(unit):
+			candidates.append(unit)
+	for candidate in candidates:
+		if not candidate is Node3D:
+			continue
+		var candidate_health: Variant = candidate.get("health")
+		if candidate_health == null or float(candidate_health) <= 0.0:
+			continue
+		var is_downed: Variant = candidate.get("downed")
+		if is_downed != null and bool(is_downed):
+			continue
+		var distance := global_position.distance_to(candidate.global_position)
+		var score := distance
+		if candidate.is_in_group("player"):
+			score *= 0.92
+		elif candidate.get("ally_type") != null and int(candidate.get("ally_type")) == 2:
+			score *= 0.72
+		if score < best_score:
+			best_score = score
+			best = candidate
+	if is_instance_valid(best):
+		target = best
+
 func _apply_gravity(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * delta
@@ -106,10 +186,16 @@ func _resolve_attack() -> void:
 		return
 	var offset: Vector3 = target.global_position - global_position
 	offset.y = 0.0
-	var hit_radius := 4.7 if is_boss else attack_reach + 0.25
-	if offset.length() <= hit_radius:
-		var direction := offset.normalized() if offset.length_squared() > 0.001 else Vector3.FORWARD
-		target.take_damage(attack_damage, direction * (2.0 if is_boss else 1.0))
+	var direction := offset.normalized() if offset.length_squared() > 0.001 else Vector3.FORWARD
+	if enemy_type == 3 and not is_boss:
+		_spawn_enemy_projectile(target, attack_damage, projectile_color)
+	elif enemy_type == 4 and not is_boss:
+		_spawn_bomber_blast()
+		take_damage(health + 1.0)
+	else:
+		var hit_radius := 4.7 if is_boss else attack_reach + 0.25
+		if offset.length() <= hit_radius:
+			target.take_damage(attack_damage, direction * (2.0 if is_boss else 1.0))
 	if is_boss:
 		_spawn_boss_slam_effect()
 	if right_arm:
@@ -117,6 +203,56 @@ func _resolve_attack() -> void:
 	if is_instance_valid(boss_telegraph):
 		boss_telegraph.queue_free()
 		boss_telegraph = null
+
+func _spawn_enemy_projectile(victim: Node3D, damage: float, color: Color) -> void:
+	if not is_instance_valid(victim):
+		return
+	var bolt := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.19
+	mesh.height = 0.38
+	bolt.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = 2.2
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bolt.material_override = material
+	bolt.global_position = global_position + Vector3.UP * 1.15
+	get_tree().current_scene.add_child(bolt)
+	var destination := victim.global_position + Vector3.UP * 0.9
+	var tween := create_tween()
+	tween.tween_property(bolt, "global_position", destination, 0.28)
+	tween.tween_callback(func():
+		if is_instance_valid(victim) and victim.has_method("take_damage") and victim.global_position.distance_to(destination) < 1.8:
+			victim.take_damage(damage, (destination - global_position).normalized() * 0.65)
+		if is_instance_valid(bolt):
+			bolt.queue_free()
+	)
+
+func _spawn_bomber_blast() -> void:
+	var blast := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.55
+	mesh.height = 1.1
+	blast.mesh = mesh
+	blast.position = Vector3(0.0, 0.8, 0.0)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.28, 0.06, 0.85)
+	material.emission_enabled = true
+	material.emission = Color(1.0, 0.12, 0.025)
+	material.emission_energy_multiplier = 2.4
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	blast.material_override = material
+	add_child(blast)
+	var pulse := create_tween()
+	pulse.tween_property(blast, "scale", Vector3.ONE * 3.2, 0.24)
+	pulse.tween_callback(blast.queue_free)
+	for unit in get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("allies"):
+		if is_instance_valid(unit) and unit is Node3D and unit.has_method("take_damage"):
+			if unit.global_position.distance_to(global_position) <= 2.7:
+				unit.take_damage(attack_damage, (unit.global_position - global_position).normalized() * 2.2)
 
 func _animate_arms(delta: float, moving: bool) -> void:
 	var gait := sin(Time.get_ticks_msec() * 0.009) * 0.35 if moving else 0.0
@@ -145,6 +281,24 @@ func _build_visual() -> void:
 	var armor_color := Color(0.91, 0.25, 0.18)
 	var dark_color := Color(0.12, 0.045, 0.055)
 	var trim_color := Color(1.0, 0.57, 0.24)
+	if not is_boss:
+		match enemy_type:
+			1:
+				armor_color = Color(0.95, 0.68, 0.16)
+				trim_color = Color(1.0, 0.9, 0.42)
+				dark_color = Color(0.16, 0.09, 0.025)
+			2:
+				armor_color = Color(0.38, 0.22, 0.19)
+				trim_color = Color(0.95, 0.3, 0.18)
+				dark_color = Color(0.08, 0.045, 0.04)
+			3:
+				armor_color = Color(0.12, 0.48, 0.72)
+				trim_color = Color(0.35, 0.9, 1.0)
+				dark_color = Color(0.025, 0.08, 0.15)
+			4:
+				armor_color = Color(0.48, 0.12, 0.08)
+				trim_color = Color(1.0, 0.2, 0.045)
+				dark_color = Color(0.12, 0.025, 0.015)
 	if is_boss:
 		armor_color = Color(0.24, 0.29, 0.38)
 		dark_color = Color(0.025, 0.035, 0.065)
@@ -155,6 +309,15 @@ func _build_visual() -> void:
 		elif boss_title == "VOID REAPER":
 			armor_color = Color(0.22, 0.09, 0.34)
 			trim_color = Color(0.82, 0.32, 1.0)
+		elif boss_title == "FROST COLOSSUS":
+			armor_color = Color(0.18, 0.48, 0.62)
+			trim_color = Color(0.55, 0.92, 1.0)
+		elif boss_title == "ASHEN OVERLORD":
+			armor_color = Color(0.36, 0.13, 0.09)
+			trim_color = Color(1.0, 0.38, 0.12)
+		elif boss_title == "STORM EMPRESS":
+			armor_color = Color(0.24, 0.18, 0.52)
+			trim_color = Color(0.62, 0.68, 1.0)
 	var armor := _material(armor_color)
 	var dark := _material(dark_color)
 	var trim := _material(trim_color)
@@ -180,8 +343,14 @@ func _build_visual() -> void:
 	var core_color := Color(1.0, 0.45, 0.12)
 	if is_boss and boss_title == "VOLT TYRANT":
 		core_color = Color(0.2, 0.9, 1.0)
-	elif is_boss and boss_title == "VOID REAPER":
+		elif boss_title == "VOID REAPER":
 		core_color = Color(0.82, 0.32, 1.0)
+		elif boss_title == "FROST COLOSSUS":
+			core_color = Color(0.55, 0.92, 1.0)
+		elif boss_title == "ASHEN OVERLORD":
+			core_color = Color(1.0, 0.3, 0.08)
+		elif boss_title == "STORM EMPRESS":
+			core_color = Color(0.62, 0.68, 1.0)
 	core_material = _material(core_color)
 	core_material.emission_enabled = true
 	core_material.emission = core_color.darkened(0.7)
