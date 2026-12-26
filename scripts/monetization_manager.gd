@@ -4,8 +4,7 @@ signal reward_earned
 signal ad_unavailable
 signal ads_ready
 
-const ADMOB_SCRIPT_PATH := "res://addons/AdmobPlugin/Admob.gd"
-const ANDROID_TEST_APP_ID := "ca-app-pub-3940256099942544~3347511713"
+const ADMOB_CONFIG_SCENE_PATH := "res://scenes/admob_config.tscn"
 
 var _admob: Node
 var _ads_allowed := false
@@ -17,18 +16,17 @@ var _reward_earned_this_ad := false
 func _ready() -> void:
 	if not OS.has_feature("android"):
 		return
-	if not ResourceLoader.exists(ADMOB_SCRIPT_PATH):
+	if not ResourceLoader.exists(ADMOB_CONFIG_SCENE_PATH):
 		return
 
-	var admob_script: Script = load(ADMOB_SCRIPT_PATH)
-	if admob_script == null:
+	var config_scene: PackedScene = load(ADMOB_CONFIG_SCENE_PATH)
+	if config_scene == null:
 		return
-
-	_admob = Node.new()
-	_admob.name = "Admob"
-	_admob.set_script(admob_script)
-	_admob.set("is_real", false)
-	_admob.set("android_debug_application_id", ANDROID_TEST_APP_ID)
+	var config_root := config_scene.instantiate()
+	_admob = config_root.get_node_or_null("Admob")
+	if not is_instance_valid(_admob):
+		config_root.queue_free()
+		return
 
 	_admob.connect("initialization_completed", _on_initialization_completed)
 	_admob.connect("consent_info_updated", _on_consent_info_updated)
@@ -41,9 +39,8 @@ func _ready() -> void:
 	_admob.connect("rewarded_ad_user_earned_reward", _on_rewarded_ad_user_earned_reward)
 	_admob.connect("rewarded_ad_dismissed_full_screen_content", _on_rewarded_ad_dismissed)
 	_admob.connect("rewarded_ad_failed_to_show_full_screen_content", _on_rewarded_ad_failed_to_show)
-	add_child(_admob)
+	add_child(config_root)
 	_admob.initialize()
-
 
 func is_available() -> bool:
 	return _ads_allowed and is_instance_valid(_admob)
