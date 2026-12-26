@@ -357,7 +357,7 @@ func _blade_rush(enemies: Array, target: Node3D) -> void:
 		_spawn_slash(point + Vector3.UP * 1.0, ACCENTS[0], 1.35)
 		for enemy in enemies:
 			if _valid_enemy(enemy):
-				var to_enemy := enemy.global_position - point
+				var to_enemy: Vector3 = enemy.global_position - point
 				to_enemy.y = 0.0
 				if to_enemy.length() < 1.05:
 					enemy.take_damage(13.0, direction * 1.15)
@@ -392,7 +392,7 @@ func _guardian_fortress(enemies: Array) -> void:
 	_spawn_ring(global_position, ACCENTS[2], 6.8, 1.0)
 	for enemy in enemies:
 		if _valid_enemy(enemy) and global_position.distance_to(enemy.global_position) < 5.2:
-			var push := (enemy.global_position - global_position).normalized()
+			var push: Vector3 = (enemy.global_position - global_position).normalized()
 			enemy.take_damage(30.0, push * 5.0)
 	_play_attack_pose(true)
 
@@ -409,10 +409,10 @@ func _ranger_piercing_line(enemies: Array, target: Node3D) -> void:
 	for enemy in enemies:
 		if not _valid_enemy(enemy):
 			continue
-		var relative := enemy.global_position - global_position
+		var relative: Vector3 = enemy.global_position - global_position
 		relative.y = 0.0
-		var along := relative.dot(direction)
-		var sideways := (relative - direction * along).length()
+		var along: float = relative.dot(direction)
+		var sideways: float = (relative - direction * along).length()
 		if along > 0.0 and along < 15.0 and sideways < 1.25:
 			_fire_ranger_arrow(enemy, 34.0)
 
