@@ -5,6 +5,7 @@ var leader: Node3D
 var health: float = 100.0
 var max_health: float = 100.0
 var move_speed: float = 5.2
+var max_follow_distance: float = 7.0
 var attack_timer: float = 0.0
 var heal_timer: float = 0.0
 var visual: Node3D
@@ -18,6 +19,10 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(leader):
 		return
 	attack_timer = maxf(0.0, attack_timer - delta)
+	if ally_type == 2:
+		max_health = 160.0
+	elif ally_type == 3:
+		max_health = 85.0
 	heal_timer = maxf(0.0, heal_timer - delta)
 	var enemies := get_tree().get_nodes_in_group("enemies")
 	var target: Node3D = null
@@ -44,11 +49,17 @@ func _physics_process(delta: float) -> void:
 		else:
 			heal_timer = 2.0
 	var desired := leader.global_position + Vector3(-1.35 if ally_type == 0 else 1.35, 0.0, 1.15)
-	if is_instance_valid(target) and nearest < 7.0:
-		desired = target.global_position + Vector3(0.0, 0.0, 1.25)
-		if nearest <= 1.8 and attack_timer <= 0.0 and target.has_method("take_damage"):
+	if is_instance_valid(target) and nearest < max_follow_distance:
+		var attack_range: float = 6.5 if ally_type == 3 else 1.8
+		if ally_type == 3 and nearest > 5.0:
+			desired = target.global_position + Vector3(0.0, 0.0, 4.2)
+		elif nearest > attack_range:
+			desired = target.global_position + Vector3(0.0, 0.0, 1.25)
+		else:
+			desired = global_position
+		if nearest <= attack_range and attack_timer <= 0.0 and target.has_method("take_damage"):
 			target.take_damage(ally_damage(), Vector3.ZERO)
-			attack_timer = 1.15 if ally_type == 0 else 1.8
+			attack_timer = [1.15, 1.8, 1.35, 1.55][ally_type]
 			if visual:
 				visual.scale = Vector3(1.18, 0.88, 1.18)
 	var offset := desired - global_position
@@ -69,13 +80,15 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 func ally_damage() -> float:
-	return 17.0 if ally_type == 0 else 9.0
+	return [17.0, 9.0, 15.0, 14.0][ally_type]
 
 func _build_visual() -> void:
 	visual = Node3D.new()
 	add_child(visual)
-	var accent := Color(1.0, 0.55, 0.18) if ally_type == 0 else Color(0.2, 0.72, 1.0)
-	var dark := Color(0.12, 0.055, 0.025) if ally_type == 0 else Color(0.025, 0.07, 0.14)
+	var accents := [Color(1.0, 0.55, 0.18), Color(0.2, 0.72, 1.0), Color(0.3, 0.82, 0.58), Color(0.72, 0.48, 1.0)]
+	var darks := [Color(0.12, 0.055, 0.025), Color(0.025, 0.07, 0.14), Color(0.035, 0.12, 0.075), Color(0.075, 0.035, 0.13)]
+	var accent: Color = accents[ally_type]
+	var dark: Color = darks[ally_type]
 	var armor := StandardMaterial3D.new()
 	armor.albedo_color = accent
 	var shadow := StandardMaterial3D.new()
@@ -121,7 +134,7 @@ func _build_visual() -> void:
 		blade.position = Vector3(0.52, 0.95, -0.12)
 		blade.rotation.z = deg_to_rad(-20.0)
 		visual.add_child(blade)
-	else:
+	elif ally_type == 1:
 		var halo := MeshInstance3D.new()
 		var halo_mesh := TorusMesh.new()
 		halo_mesh.inner_radius = 0.28
@@ -130,3 +143,27 @@ func _build_visual() -> void:
 		halo.material_override = armor
 		halo.position.y = 2.12
 		visual.add_child(halo)
+	elif ally_type == 2:
+		var shield := MeshInstance3D.new()
+		var shield_mesh := BoxMesh.new()
+		shield_mesh.size = Vector3(0.62, 0.88, 0.18)
+		shield.mesh = shield_mesh
+		shield.material_override = armor
+		shield.position = Vector3(-0.48, 1.12, -0.12)
+		visual.add_child(shield)
+		var crest := MeshInstance3D.new()
+		var crest_mesh := BoxMesh.new()
+		crest_mesh.size = Vector3(0.72, 0.16, 0.2)
+		crest.mesh = crest_mesh
+		crest.material_override = armor
+		crest.position = Vector3(0.0, 1.92, 0.0)
+		visual.add_child(crest)
+	else:
+		var bow := MeshInstance3D.new()
+		var bow_mesh := TorusMesh.new()
+		bow_mesh.inner_radius = 0.22
+		bow_mesh.outer_radius = 0.29
+		bow.mesh = bow_mesh
+		bow.material_override = armor
+		bow.position = Vector3(0.48, 1.15, -0.08)
+		visual.add_child(bow)
