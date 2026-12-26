@@ -576,6 +576,7 @@ func _load_profile() -> void:
 
 func _save_profile() -> void:
 	var profile := ConfigFile.new()
+	profile.load(PROFILE_PATH)
 	profile.set_value("economy", "coins", maxi(0, total_coins))
 	profile.set_value("progress", "best_wave", maxi(wave_number, int(profile.get_value("progress", "best_wave", 1))))
 	profile.set_value("progress", "total_score", maxi(total_score, int(profile.get_value("progress", "total_score", 0))))
