@@ -403,6 +403,8 @@ func _build_title_screen() -> void:
 	]
 	for i in range(names.size()):
 		var choice := _menu_button(names[i], colors[i])
+		choice.custom_minimum_size = Vector2(250, 38)
+		choice.add_theme_font_size_override("font_size", 13)
 		choice.pressed.connect(func(): _select_fighter(i))
 		fighter_choice_buttons.append(choice)
 		stack.add_child(choice)
