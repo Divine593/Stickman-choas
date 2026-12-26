@@ -1,0 +1,85 @@
+name: Import Shadow Knight Assets
+
+on:
+  push:
+    branches:
+      - redesign/side-scrolling-vertical-slice
+    paths:
+      - Shadow_Knight_Asset_Pack.zip
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout asset branch
+        uses: actions/checkout@v4
+        with:
+          ref: redesign/side-scrolling-vertical-slice
+          fetch-depth: 0
+
+      - name: Extract asset pack
+        run: |
+          test -f Shadow_Knight_Asset_Pack.zip
+          mkdir -p assets/shadow_knight
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          archive = Path("Shadow_Knight_Asset_Pack.zip")
+          target = Path("assets/shadow_knight")
+          with zipfile.ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt archive member: {bad}")
+              for item in z.infolist():
+                  if item.is_dir():
+                      continue
+                  name = Path(item.filename)
+                  if name.is_absolute() or ".." in name.parts:
+                      raise SystemExit(f"Unsafe archive path: {item.filename}")
+                  out = target / name
+                  out.parent.mkdir(parents=True, exist_ok=True)
+                  out.write_bytes(z.read(item))
+          print("Extracted files:")
+          for p in sorted(target.rglob("*")):
+              if p.is_file():
+                  print(f"{p}: {p.stat().st_size} bytes")
+          PY
+
+      - name: Inspect PNG assets
+        run: |
+          python -m pip install --quiet pillow
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          lines = ["# Shadow Knight asset import report", ""]
+          for p in sorted(Path("assets/shadow_knight").rglob("*")):
+              if p.is_file():
+                  line = f"- `{p.as_posix()}` — {p.stat().st_size} bytes"
+                  try:
+                      im = Image.open(p)
+                      line += f"; {im.format} {im.width}x{im.height} {im.mode}"
+                      if "A" in im.getbands():
+                          alpha = im.getchannel("A")
+                          line += f"; transparent pixels: {sum(1 for v in alpha.getdata() if v < 255)}"
+                  except Exception:
+                      pass
+                  lines.append(line)
+          Path("assets/shadow_knight/IMPORT_REPORT.md").write_text("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          PY
+
+      - name: Commit extracted source assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/shadow_knight
+          if git diff --cached --quiet; then
+            echo "No extracted asset changes."
+            exit 0
+          fi
+          git commit -m "Extract Shadow Knight source assets"
+          git push origin HEAD:redesign/side-scrolling-vertical-slice
