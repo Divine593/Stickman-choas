@@ -2,9 +2,14 @@ extends Node3D
 
 const FighterScript = preload("res://scripts/fighter.gd")
 const EnemyScript = preload("res://scripts/enemy.gd")
+const AllyScript = preload("res://scripts/ally.gd")
 
 var player: ChaosFighter
 var enemies: Array[ChaosEnemy] = []
+var allies: Array[Node3D] = []
+var owned_allies: Array[int] = []
+const ALLY_COSTS := [150, 220]
+const MAX_ACTIVE_ALLIES := 2
 var hud: CanvasLayer
 var player_health_bar: ProgressBar
 var enemy_health_bar: ProgressBar
@@ -284,6 +289,8 @@ func _spawn_enemy(index: int, boss: bool = false) -> void:
 	total_enemy_max_health += enemy.max_health
 
 func _start_round() -> void:
+	_clear_allies()
+	_spawn_owned_allies()
 	round_over = false
 	round_started = true
 	defeated_count = 0
@@ -524,19 +531,28 @@ func _build_shop_overlay() -> void:
 	shop_coin_label = _label("YOUR COINS: %05d" % total_coins, 16, Color(0.72, 1.0, 0.72))
 	shop_coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(shop_coin_label)
-	var item := _label("SECOND WIND TOKEN\nRevive once after defeat with 35 health\nMaximum owned: 3", 14, Color(0.78, 0.86, 0.94))
+	var item := _label("SECOND WIND TOKEN\nRevive once after defeat with 35 health\nMaximum owned: 3", 13, Color(0.78, 0.86, 0.94))
 	item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(item)
 	var buy := _menu_button("BUY TOKEN  •  100 COINS", Color(0.95, 0.48, 0.22))
 	buy.pressed.connect(_buy_revive_token)
 	stack.add_child(buy)
+	var ally_heading := _label("RECRUIT ALLIES  •  FOLLOW & FIGHT", 14, Color(0.18, 0.88, 0.72))
+	ally_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(ally_heading)
+	var recruit_one := _menu_button("RECRUIT BLADE  •  150 COINS", Color(0.95, 0.48, 0.22))
+	recruit_one.pressed.connect(_buy_ally.bind(0))
+	stack.add_child(recruit_one)
+	var recruit_two := _menu_button("RECRUIT MEDIC  •  220 COINS", Color(0.2, 0.68, 1.0))
+	recruit_two.pressed.connect(_buy_ally.bind(1))
+	stack.add_child(recruit_two)
 	var watch_ad := _menu_button("WATCH AD  •  +50 COINS", Color(0.2, 0.68, 1.0))
 	watch_ad.pressed.connect(_watch_ad_for_coins)
 	stack.add_child(watch_ad)
 	var privacy := _menu_button("PRIVACY OPTIONS", Color(0.35, 0.55, 0.72))
 	privacy.pressed.connect(_open_privacy_options)
 	stack.add_child(privacy)
-	shop_message_label = _label("OWNED: %d" % second_wind_tokens, 13, Color(0.72, 0.82, 0.9))
+	shop_message_label = _label("TOKENS: %d  •  ALLIES: %d/2" % [second_wind_tokens, owned_allies.size()], 12, Color(0.72, 0.82, 0.9))
 	shop_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(shop_message_label)
 	var close := _menu_button("CLOSE SHOP", Color(0.18, 0.88, 0.72))
@@ -581,6 +597,48 @@ func _watch_ad_for_coins() -> void:
 	if is_instance_valid(shop_message_label):
 		shop_message_label.text = "LOADING REWARDED VIDEO..."
 
+func _buy_ally(ally_type: int) -> void:
+	if owned_allies.has(ally_type):
+		shop_message_label.text = "ALLY ALREADY RECRUITED"
+		return
+	if owned_allies.size() >= MAX_ACTIVE_ALLIES:
+		shop_message_label.text = "ALLY SQUAD FULL"
+		return
+	var cost: int = ALLY_COSTS[ally_type]
+	if total_coins < cost:
+		shop_message_label.text = "NOT ENOUGH COINS"
+		return
+	total_coins -= cost
+	owned_allies.append(ally_type)
+	_save_profile()
+	_update_scoreboard()
+	_update_shop_labels()
+	if round_started and not round_over:
+		_spawn_ally(ally_type)
+	shop_message_label.text = "ALLY RECRUITED • JOINS THE FIGHT"
+
+func _spawn_owned_allies() -> void:
+	for ally_type in owned_allies:
+		_spawn_ally(int(ally_type))
+
+func _spawn_ally(ally_type: int) -> void:
+	if not is_instance_valid(player) or allies.size() >= MAX_ACTIVE_ALLIES:
+		return
+	var ally: Node3D = AllyScript.new()
+	ally.name = "BladeAlly" if ally_type == 0 else "MedicAlly"
+	ally.set("ally_type", ally_type)
+	ally.set("leader", player)
+	ally.position = player.position + Vector3(-1.4 if allies.size() == 0 else 1.4, 0.15, 1.2)
+	ally.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(ally)
+	allies.append(ally)
+
+func _clear_allies() -> void:
+	for ally in allies:
+		if is_instance_valid(ally):
+			ally.queue_free()
+	allies.clear()
+
 func _buy_revive_token() -> void:
 	if second_wind_tokens >= MAX_REVIVE_TOKENS:
 		if is_instance_valid(shop_message_label):
@@ -602,7 +660,7 @@ func _update_shop_labels() -> void:
 	if is_instance_valid(shop_coin_label):
 		shop_coin_label.text = "YOUR COINS: %05d" % total_coins
 	if is_instance_valid(shop_message_label):
-		shop_message_label.text = "OWNED: %d / %d" % [second_wind_tokens, MAX_REVIVE_TOKENS]
+		shop_message_label.text = "TOKENS: %d  •  ALLIES: %d/2" % [second_wind_tokens, owned_allies.size()]
 
 func _build_pause_overlay() -> void:
 	pause_overlay = ColorRect.new()
@@ -804,12 +862,18 @@ func _load_profile() -> void:
 		return
 	total_coins = maxi(0, int(profile.get_value("economy", "coins", 0)))
 	second_wind_tokens = clampi(int(profile.get_value("economy", "revive_tokens", 0)), 0, MAX_REVIVE_TOKENS)
+	owned_allies.clear()
+	for ally_type in profile.get_value("progress", "owned_allies", []):
+		var ally_id := int(ally_type)
+		if ally_id >= 0 and ally_id <= 1 and not owned_allies.has(ally_id):
+			owned_allies.append(ally_id)
 
 func _save_profile() -> void:
 	var profile := ConfigFile.new()
 	profile.load(PROFILE_PATH)
 	profile.set_value("economy", "coins", maxi(0, total_coins))
 	profile.set_value("economy", "revive_tokens", clampi(second_wind_tokens, 0, MAX_REVIVE_TOKENS))
+	profile.set_value("progress", "owned_allies", owned_allies)
 	profile.set_value("progress", "best_wave", maxi(wave_number, int(profile.get_value("progress", "best_wave", 1))))
 	profile.set_value("progress", "total_score", maxi(total_score, int(profile.get_value("progress", "total_score", 0))))
 	profile.save(PROFILE_PATH)
@@ -843,6 +907,7 @@ func _restart_round_now() -> void:
 	restart_button = null
 	if is_instance_valid(player):
 		player.queue_free()
+	_clear_allies()
 	for enemy in enemies:
 		if is_instance_valid(enemy):
 			enemy.queue_free()
