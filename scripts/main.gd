@@ -13,6 +13,7 @@ var round_over := false
 var round_started := false
 var enemy_spawn_count := 3
 var camera: Camera3D
+var restart_button: Button
 
 func _ready() -> void:
 	_build_world()
@@ -119,7 +120,7 @@ func _material(color: Color, roughness := 0.7, emission := false) -> StandardMat
 	return material
 
 func _spawn_player() -> void:
-	player = FighterScript.new()
+	player = FighterScript.new() as ChaosFighter
 	player.name = "Player"
 	player.position = Vector3(0.0, 0.15, 2.5)
 	add_child(player)
@@ -134,7 +135,7 @@ func _spawn_player() -> void:
 	player.add_child(collision)
 
 func _spawn_enemy(index: int) -> void:
-	var enemy: ChaosEnemy = EnemyScript.new()
+	var enemy := EnemyScript.new() as ChaosEnemy
 	enemy.name = "Enemy_%02d" % index
 	var angle := TAU * float(index) / float(enemy_spawn_count) + 0.4
 	enemy.position = Vector3(cos(angle) * 6.0, 0.15, sin(angle) * 6.0)
@@ -292,7 +293,7 @@ func _finish_round(won: bool) -> void:
 		return
 	round_over = true
 	_update_status("ARENA CLEARED  •  TAP RESTART" if won else "DEFEATED  •  TAP RESTART")
-	var restart_button := _make_touch_button("RESTART", Vector2(-92, -84), Vector2(184, 64), Vector2(0.5, 0.5))
+	restart_button = _make_touch_button("RESTART", Vector2(-92, -84), Vector2(184, 64), Vector2(0.5, 0.5))
 	restart_button.pressed.connect(_restart_round)
 
 func _update_status(value: String) -> void:
@@ -300,6 +301,9 @@ func _update_status(value: String) -> void:
 		status_label.text = value
 
 func _restart_round() -> void:
+	if is_instance_valid(restart_button):
+		restart_button.queue_free()
+	restart_button = null
 	if is_instance_valid(player):
 		player.queue_free()
 	for enemy in enemies:
