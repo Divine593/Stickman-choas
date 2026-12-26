@@ -217,8 +217,10 @@ func _build_touch_controls() -> void:
 
 	var jump := _make_touch_button("JUMP", Vector2(-182, -104), Vector2(104, 72), Vector2(1, 1))
 	var attack := _make_touch_button("HIT", Vector2(-70, -104), Vector2(104, 72), Vector2(1, 1))
+	var dodge := _make_touch_button("DODGE", Vector2(-126, -24), Vector2(104, 62), Vector2(1, 1))
 	jump.button_down.connect(func(): player.request_jump())
 	attack.button_down.connect(func(): player.request_attack())
+	dodge.button_down.connect(func(): player.request_dash())
 
 func _make_touch_button(text_value: String, offset: Vector2, size: Vector2, anchor: Vector2) -> Button:
 	var button := Button.new()
