@@ -27,6 +27,8 @@ var shop_message_label: Label
 var shop_overlay: ColorRect
 var shop_button: Button
 var shop_open := false
+var monetization_manager: Node
+const REWARDED_COIN_BONUS := 50
 const REVIVE_TOKEN_COST := 100
 const MAX_REVIVE_TOKENS := 3
 const PROFILE_PATH := "user://stickman_chaos_profile.cfg"
@@ -41,6 +43,7 @@ var selected_fighter_style := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_load_profile()
+	_setup_monetization()
 	_build_world()
 	_build_hud()
 	_build_title_screen()
@@ -61,6 +64,29 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("restart") and round_over:
 		_restart_round()
+
+
+func _setup_monetization() -> void:
+	var manager_script: Script = load("res://scripts/monetization_manager.gd")
+	if manager_script == null:
+		return
+	monetization_manager = manager_script.new()
+	monetization_manager.name = "MonetizationManager"
+	monetization_manager.reward_earned.connect(_on_rewarded_coin_ad_earned)
+	monetization_manager.ad_unavailable.connect(_on_rewarded_ad_unavailable)
+	add_child(monetization_manager)
+
+func _on_rewarded_coin_ad_earned() -> void:
+	total_coins += REWARDED_COIN_BONUS
+	_save_profile()
+	_update_scoreboard()
+	_update_shop_labels()
+	if is_instance_valid(shop_message_label):
+		shop_message_label.text = "+%d COINS • REWARD CLAIMED" % REWARDED_COIN_BONUS
+
+func _on_rewarded_ad_unavailable() -> void:
+	if is_instance_valid(shop_message_label):
+		shop_message_label.text = "NO AD AVAILABLE • TRY AGAIN LATER"
 
 func _build_world() -> void:
 	var environment := WorldEnvironment.new()
@@ -455,6 +481,9 @@ func _build_shop_overlay() -> void:
 	var buy := _menu_button("BUY TOKEN  •  100 COINS", Color(0.95, 0.48, 0.22))
 	buy.pressed.connect(_buy_revive_token)
 	stack.add_child(buy)
+	var watch_ad := _menu_button("WATCH AD  •  +50 COINS", Color(0.2, 0.68, 1.0))
+	watch_ad.pressed.connect(_watch_ad_for_coins)
+	stack.add_child(watch_ad)
 	shop_message_label = _label("OWNED: %d" % second_wind_tokens, 13, Color(0.72, 0.82, 0.9))
 	shop_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(shop_message_label)
@@ -476,6 +505,19 @@ func _close_shop() -> void:
 		shop_overlay.visible = false
 	if not is_paused:
 		get_tree().paused = false
+
+
+func _watch_ad_for_coins() -> void:
+	if not is_instance_valid(monetization_manager) or not monetization_manager.has_method("show_rewarded"):
+		if is_instance_valid(shop_message_label):
+			shop_message_label.text = "REWARDED ADS REQUIRE ANDROID ONLINE BUILD"
+		return
+	if not monetization_manager.show_rewarded():
+		if is_instance_valid(shop_message_label):
+			shop_message_label.text = "AD NOT READY • CHECK CONNECTION"
+		return
+	if is_instance_valid(shop_message_label):
+		shop_message_label.text = "LOADING REWARDED VIDEO..."
 
 func _buy_revive_token() -> void:
 	if second_wind_tokens >= MAX_REVIVE_TOKENS:
