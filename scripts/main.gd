@@ -298,15 +298,16 @@ func _spawn_enemy(index: int, boss: bool = false) -> void:
 	enemy.is_boss = boss
 	enemy.name = "Boss_%02d" % wave_number if boss else "Enemy_%02d" % index
 	enemy.process_mode = Node.PROCESS_MODE_PAUSABLE
+	enemy.progression_level = maxi(0, wave_number - 1)
 	if not boss:
 		enemy.enemy_type = _enemy_archetype_for_wave(index)
 	var angle := TAU * float(index) / float(maxi(1, enemy_spawn_count)) + 0.4
 	enemy.position = Vector3(cos(angle) * (7.0 if boss else 6.0), 0.15, sin(angle) * (7.0 if boss else 6.0))
 	enemy.target = player
 	if boss:
-		enemy.max_health = 650.0 + float(wave_number / 5) * 90.0
-		enemy.attack_damage = 18.0 + float(wave_number / 5) * 1.5
-		enemy.move_speed = 2.9 + float(wave_number / 5) * 0.08
+		enemy.max_health = 650.0
+		enemy.attack_damage = 18.0
+		enemy.move_speed = 2.9
 		enemy.attack_reach = 2.0
 		var boss_names := ["IRON WARDEN", "VOLT TYRANT", "VOID REAPER", "FROST COLOSSUS", "ASHEN OVERLORD", "STORM EMPRESS"]
 		enemy.boss_title = boss_names[(int(wave_number / 5) - 1) % boss_names.size()]
