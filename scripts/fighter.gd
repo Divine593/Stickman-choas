@@ -384,6 +384,55 @@ func _build_visual() -> void:
 	right_arm = _add_limb(visual, Vector3(0.42, 1.35, 0.0), Vector3(0.16, 0.62, 0.18), joint_material)
 	left_leg = _add_limb(visual, Vector3(-0.17, 0.68, 0.0), Vector3(0.19, 0.66, 0.22), dark_material)
 	right_leg = _add_limb(visual, Vector3(0.17, 0.68, 0.0), Vector3(0.19, 0.66, 0.22), dark_material)
+	_build_style_gear(accent_material, trim_material, dark_material)
+
+func _build_style_gear(accent: Material, trim: Material, dark: Material) -> void:
+	# Lightweight procedural equipment gives every fighter a recognisable silhouette.
+	if fighter_style == 0:
+		_add_gear_box(visual, Vector3(0.34, 0.22, 0.42), Vector3(-0.43, 1.48, 0.0), trim, Vector3(0, 0, -18))
+		_add_gear_box(visual, Vector3(0.34, 0.22, 0.42), Vector3(0.43, 1.48, 0.0), trim, Vector3(0, 0, 18))
+	elif fighter_style == 1:
+		_add_gear_box(visual, Vector3(0.12, 0.58, 0.16), Vector3(-0.53, 1.03, -0.12), trim, Vector3(0, 0, -24))
+		_add_gear_box(visual, Vector3(0.12, 0.58, 0.16), Vector3(0.53, 1.03, -0.12), trim, Vector3(0, 0, 24))
+	elif fighter_style == 2:
+		_add_gear_sphere(visual, 0.34, dark, Vector3(0.0, 1.91, 0.02))
+		_add_gear_box(visual, Vector3(0.18, 0.62, 0.12), Vector3(-0.29, 1.48, 0.16), accent, Vector3(0, 0, -24))
+		_add_gear_box(visual, Vector3(0.18, 0.62, 0.12), Vector3(0.29, 1.48, 0.16), accent, Vector3(0, 0, 24))
+	elif fighter_style == 3:
+		_add_gear_box(visual, Vector3(0.52, 0.72, 0.16), Vector3(-0.66, 1.12, -0.12), accent, Vector3(0, 0, -8))
+		_add_gear_box(visual, Vector3(0.58, 0.12, 0.2), Vector3(-0.66, 1.12, -0.22), trim)
+	elif fighter_style == 4:
+		_add_gear_box(visual, Vector3(0.12, 0.48, 0.12), Vector3(-0.44, 1.56, 0.0), trim, Vector3(0, 0, -28))
+		_add_gear_box(visual, Vector3(0.12, 0.48, 0.12), Vector3(0.44, 1.56, 0.0), trim, Vector3(0, 0, 28))
+		_add_gear_sphere(visual, 0.09, trim, Vector3(0.0, 2.12, 0.0))
+	elif fighter_style == 5:
+		_add_gear_box(visual, Vector3(0.10, 1.05, 0.10), Vector3(0.58, 0.96, -0.12), dark, Vector3(0, 0, -18))
+		_add_gear_box(visual, Vector3(0.48, 0.18, 0.12), Vector3(0.76, 1.48, -0.12), accent, Vector3(0, 0, 32))
+		_add_gear_box(visual, Vector3(0.30, 0.14, 0.12), Vector3(0.91, 1.34, -0.12), trim, Vector3(0, 0, -25))
+	else:
+		_add_gear_box(visual, Vector3(0.18, 0.72, 0.16), Vector3(-0.35, 1.44, 0.18), accent, Vector3(0, 0, -32))
+		_add_gear_box(visual, Vector3(0.18, 0.72, 0.16), Vector3(0.35, 1.44, 0.18), accent, Vector3(0, 0, 32))
+		_add_gear_box(visual, Vector3(0.22, 0.46, 0.12), Vector3(0.0, 1.48, 0.38), trim, Vector3(-18, 0, 0))
+
+func _add_gear_box(parent: Node3D, size: Vector3, at: Vector3, material: Material, rotation: Vector3 = Vector3.ZERO) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var piece := MeshInstance3D.new()
+	piece.mesh = mesh
+	piece.material_override = material
+	piece.position = at
+	piece.rotation_degrees = rotation
+	parent.add_child(piece)
+
+func _add_gear_sphere(parent: Node3D, radius: float, material: Material, at: Vector3) -> void:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	var piece := MeshInstance3D.new()
+	piece.mesh = mesh
+	piece.material_override = material
+	piece.position = at
+	parent.add_child(piece)
 
 func _add_limb(parent: Node3D, at: Vector3, size: Vector3, material: Material) -> Node3D:
 	var pivot := Node3D.new()
