@@ -29,6 +29,7 @@ var hit_flash_timer := 0.0
 var swing_timer := 0.0
 var defeated_state := false
 var mobile_dash_requested := false
+@export_range(0, 2) var fighter_style := 0
 var dash_timer := 0.0
 var dash_cooldown := 0.0
 var dash_direction := Vector3.ZERO
@@ -205,10 +206,21 @@ func _build_visual() -> void:
 	visual.name = "Visual"
 	add_child(visual)
 
-	var dark_material := _material(Color(0.025, 0.04, 0.065))
-	var accent_material := _material(Color(0.12, 0.86, 0.72))
-	var joint_material := _material(Color(0.12, 0.18, 0.24))
-	var trim_material := _material(Color(0.82, 0.96, 0.92))
+	var accent_color := Color(0.12, 0.86, 0.72)
+	var trim_color := Color(0.82, 0.96, 0.92)
+	var dark_color := Color(0.025, 0.04, 0.065)
+	if fighter_style == 1:
+		accent_color = Color(1.0, 0.55, 0.16)
+		trim_color = Color(1.0, 0.86, 0.58)
+		dark_color = Color(0.12, 0.055, 0.025)
+	elif fighter_style == 2:
+		accent_color = Color(0.62, 0.36, 1.0)
+		trim_color = Color(0.88, 0.78, 1.0)
+		dark_color = Color(0.045, 0.025, 0.09)
+	var dark_material := _material(dark_color)
+	var accent_material := _material(accent_color)
+	var joint_material := _material(accent_color.darkened(0.72))
+	var trim_material := _material(trim_color)
 
 	body_mesh = _mesh_capsule(0.34, 0.78, accent_material, Vector3(0.0, 1.05, 0.0))
 	body_mesh.name = "Torso"
