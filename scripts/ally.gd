@@ -173,6 +173,7 @@ func _physics_process(delta: float) -> void:
 				_fire_ranger_arrow(target, ally_damage())
 			else:
 				target.take_damage(ally_damage(), (target.global_position - global_position).normalized() * 0.25)
+				_play_ally_sound("punch", -2.0, randf_range(0.94, 1.06))
 				_spawn_hit_spark(target.global_position + Vector3.UP * 0.9, ACCENTS[ally_type])
 			attack_timer = [1.05, 1.55, 1.25, 1.3][ally_type]
 			_play_attack_pose()
@@ -245,7 +246,8 @@ func _medic_support(delta: float) -> void:
 	if healed:
 		heal_timer = 0.25
 
-func _blade_whirl(enemies: Array) -> void:
+	func _blade_whirl(enemies: Array) -> void:
+	_play_ally_sound("metal_heavy", 0.0, 0.98)
 	_spawn_ring(global_position + Vector3.UP * 0.12, ACCENTS[0], 2.8, 0.42)
 	for enemy in enemies:
 		if _valid_enemy(enemy) and global_position.distance_to(enemy.global_position) < 3.0:
@@ -253,6 +255,8 @@ func _blade_whirl(enemies: Array) -> void:
 	_play_attack_pose(true)
 
 func _blade_lunge(target: Node3D) -> void:
+	_play_ally_sound("dash", -1.0, 1.04)
+	_play_ally_sound("metal_heavy", -2.0, 1.08)
 	var direction := (target.global_position - global_position).normalized()
 	global_position += direction * minf(2.6, global_position.distance_to(target.global_position) - 1.0)
 	target.take_damage(48.0, direction * 3.0)
@@ -260,6 +264,7 @@ func _blade_lunge(target: Node3D) -> void:
 	_play_attack_pose(true)
 
 func _medic_burst() -> void:
+	_play_ally_sound("force_field_alt", 0.0, 1.02)
 	_spawn_ring(global_position, ACCENTS[1], 5.2, 0.7)
 	var units := get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("allies")
 	for unit in units:
@@ -277,6 +282,7 @@ func _medic_burst() -> void:
 			unit.emit_signal("health_changed", float(unit.get("health")), maximum)
 
 func _medic_revival() -> void:
+	# The revive sound is played only when a teammate is actually restored.
 	var units := get_tree().get_nodes_in_group("allies")
 	for unit in units:
 		if not is_instance_valid(unit) or unit == self or not unit is Node3D:
@@ -292,6 +298,7 @@ func _medic_revival() -> void:
 				unit_visual.rotation.z = 0.0
 				unit_visual.position.y = 0.0
 			_spawn_ring(unit.global_position, ACCENTS[1], 2.5, 0.65)
+			_play_ally_sound("force_field", 1.0, 0.92)
 			if unit.get("health_fill") is MeshInstance3D:
 				var bar: MeshInstance3D = unit.get("health_fill")
 				bar.scale.x = maxf(0.015, float(unit.get("health")) / float(unit.get("max_health")))
@@ -307,12 +314,14 @@ func _medic_revival() -> void:
 	_spawn_ring(global_position, ACCENTS[1], 4.5, 0.8)
 
 func _guardian_bash(enemies: Array) -> void:
+	_play_ally_sound("plate_heavy", 0.0, 0.96)
 	_spawn_ring(global_position, ACCENTS[2], 3.4, 0.5)
 	for enemy in enemies:
 		if _valid_enemy(enemy) and global_position.distance_to(enemy.global_position) < 3.5:
 			enemy.take_damage(22.0, (enemy.global_position - global_position).normalized() * 3.2)
 
 func _guardian_aegis(enemies: Array) -> void:
+	_play_ally_sound("force_field", 0.0, 0.98)
 	shield_timer = 5.0
 	_spawn_ring(global_position, ACCENTS[2], 5.8, 0.8)
 	var units := get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("allies")
@@ -325,6 +334,7 @@ func _guardian_aegis(enemies: Array) -> void:
 			enemy.take_damage(16.0, (enemy.global_position - global_position).normalized() * 2.0)
 
 func _ranger_volley(target: Node3D) -> void:
+	_play_ally_sound("projectile", -2.0, 1.08)
 	if not is_instance_valid(target):
 		return
 	for shot in range(3):
@@ -333,12 +343,15 @@ func _ranger_volley(target: Node3D) -> void:
 	_spawn_slash(global_position + Vector3.UP * 1.2, ACCENTS[3], 1.2)
 
 func _ranger_marked_shot(target: Node3D) -> void:
+	_play_ally_sound("laser_large_alt", 0.0, 0.94)
 	if not is_instance_valid(target):
 		return
 	_fire_ranger_arrow(target, 58.0)
 	_spawn_hit_spark(target.global_position + Vector3.UP, ACCENTS[3])
 
 func _blade_rush(enemies: Array, target: Node3D) -> void:
+	_play_ally_sound("dash", 1.0, 1.08)
+	_play_ally_sound("metal_heavy", -1.0, 1.02)
 	if not is_instance_valid(target):
 		return
 	var start := global_position
@@ -367,6 +380,7 @@ func _blade_rush(enemies: Array, target: Node3D) -> void:
 	_play_attack_pose(true)
 
 func _medic_surge() -> void:
+	_play_ally_sound("force_field_alt", 1.0, 0.92)
 	# A squad-wide burst of recovery plus a short movement boost.
 	_spawn_ring(global_position, ACCENTS[1], 6.2, 0.9)
 	var units := get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("allies")
@@ -387,6 +401,8 @@ func _medic_surge() -> void:
 			unit.set("haste_timer", maxf(float(unit.get("haste_timer")), 4.0))
 
 func _guardian_fortress(enemies: Array) -> void:
+	_play_ally_sound("low_explosion", 0.0, 0.94)
+	_play_ally_sound("force_field", -2.0, 1.02)
 	# Briefly becomes an immovable frontline anchor and knocks enemies away.
 	shield_timer = maxf(shield_timer, 7.0)
 	_spawn_ring(global_position, ACCENTS[2], 6.8, 1.0)
@@ -397,6 +413,7 @@ func _guardian_fortress(enemies: Array) -> void:
 	_play_attack_pose(true)
 
 func _ranger_piercing_line(enemies: Array, target: Node3D) -> void:
+	_play_ally_sound("laser_large", 0.0, 1.04)
 	if not is_instance_valid(target):
 		return
 	var origin := global_position + Vector3.UP * 1.15
@@ -438,6 +455,11 @@ func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
 		if visual:
 			visual.rotation.z = deg_to_rad(78.0)
 			visual.position.y = -0.35
+
+func _play_ally_sound(key: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	var manager := get_tree().get_first_node_in_group("sound_manager")
+	if manager and manager.has_method("play_sfx"):
+		manager.play_sfx(key, volume_db, pitch)
 
 func ally_damage() -> float:
 	return [19.0, 8.0, 17.0, 16.0][ally_type]
