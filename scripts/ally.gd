@@ -29,6 +29,9 @@ var upgrade_attack_bonus := 0.0
 var upgrade_health_bonus := 0.0
 var upgrade_speed_bonus := 0.0
 var skill_cooldown_multiplier := 1.0
+var upgrade_rank := 0
+var upgrade_aura: MeshInstance3D
+var upgrade_crown: MeshInstance3D
 
 const ACCENTS := [Color(1.0, 0.55, 0.18), Color(0.2, 0.72, 1.0), Color(0.3, 0.82, 0.58), Color(0.72, 0.48, 1.0)]
 const DARKS := [Color(0.12, 0.055, 0.025), Color(0.025, 0.07, 0.14), Color(0.035, 0.12, 0.075), Color(0.075, 0.035, 0.13)]
@@ -696,3 +699,42 @@ func _build_visual() -> void:
 			bow.material_override = armor
 			bow.position = Vector3(0.48, 1.15, -0.08)
 			visual.add_child(bow)
+
+func set_upgrade_rank(rank: int) -> void:
+	upgrade_rank = clampi(rank, 0, 20)
+	if is_instance_valid(visual):
+		_refresh_upgrade_visuals()
+
+func _refresh_upgrade_visuals() -> void:
+	if not is_instance_valid(visual):
+		return
+	var accent: Color = ACCENTS[ally_type]
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = accent
+	glow.emission_enabled = true
+	glow.emission = accent
+	glow.emission_energy_multiplier = 1.25
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if not is_instance_valid(upgrade_aura):
+		upgrade_aura = MeshInstance3D.new()
+		upgrade_aura.name = "CompanionUpgradeAura"
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.48
+		ring.outer_radius = 0.58
+		upgrade_aura.mesh = ring
+		upgrade_aura.position.y = 0.08
+		visual.add_child(upgrade_aura)
+	upgrade_aura.material_override = glow
+	upgrade_aura.visible = upgrade_rank >= 2
+	upgrade_aura.scale = Vector3.ONE * (1.0 + float(upgrade_rank) * 0.012)
+	if not is_instance_valid(upgrade_crown):
+		upgrade_crown = MeshInstance3D.new()
+		upgrade_crown.name = "CompanionAscensionHalo"
+		var halo := TorusMesh.new()
+		halo.inner_radius = 0.22
+		halo.outer_radius = 0.29
+		upgrade_crown.mesh = halo
+		upgrade_crown.position.y = 2.12
+		visual.add_child(upgrade_crown)
+	upgrade_crown.material_override = glow
+	upgrade_crown.visible = upgrade_rank >= 8
