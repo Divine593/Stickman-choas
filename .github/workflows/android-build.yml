@@ -69,6 +69,9 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
+      - name: Generate combat sound assets
+        run: python3 scripts/generate_combat_sfx.py
+
       - name: Import project and reject script errors
         run: |
           set -o pipefail
