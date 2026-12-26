@@ -32,6 +32,8 @@ var streams: Dictionary = {}
 var players: Array[AudioStreamPlayer] = []
 var next_player := 0
 var music_player: AudioStreamPlayer
+var music_volume := 0.65
+var sfx_volume := 0.85
 
 func _ready() -> void:
 	add_to_group("sound_manager")
@@ -57,7 +59,7 @@ func _ready() -> void:
 			music_player = AudioStreamPlayer.new()
 			music_player.name = "BackgroundMusic"
 			music_player.bus = "Master"
-			music_player.volume_db = -17.0
+			music_player.volume_db = linear_to_db(maxf(0.001, music_volume)) - 3.0
 			music_player.stream = music_stream
 			music_player.process_mode = Node.PROCESS_MODE_ALWAYS
 			add_child(music_player)
@@ -70,7 +72,7 @@ func play_sfx(key: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
 	next_player = (next_player + 1) % players.size()
 	player.stop()
 	player.stream = streams[key]
-	player.volume_db = clampf(-8.0 + volume_db, -26.0, 2.0)
+	player.volume_db = clampf(linear_to_db(maxf(0.001, sfx_volume)) - 2.0 + volume_db, -50.0, 2.0)
 	player.pitch_scale = clampf(pitch, 0.88, 1.12)
 	player.play()
 
@@ -133,3 +135,11 @@ func play_boss_attack(boss_title: String) -> void:
 			secondary = "force_field_alt"
 	play_sfx(primary, 1.0, 0.94)
 	play_sfx(secondary, -3.0, 0.98)
+
+func set_music_volume(value: float) -> void:
+	music_volume = clampf(value, 0.0, 1.0)
+	if is_instance_valid(music_player):
+		music_player.volume_db = linear_to_db(maxf(0.001, music_volume)) - 3.0
+
+func set_sfx_volume(value: float) -> void:
+	sfx_volume = clampf(value, 0.0, 1.0)
