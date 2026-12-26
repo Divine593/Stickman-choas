@@ -89,3 +89,18 @@ This file is the source-of-truth handover for future development sessions. Updat
 - Actual FPS/thermal/memory profiling: NOT done.
 - User's in-device audio approval: NOT done.
 - User's fighter-selection/control/combat test: awaiting user feedback.
+
+
+## Approved presentation direction — 2026-12-26
+
+The user selected option 2: **Shadow Fighter-style side-scrolling action combat** as the visual/gameplay presentation reference.
+
+Interpretation:
+- Build a polished side-view / 2.5D action fighter presentation: movement primarily across the horizontal combat plane, layered scenic backgrounds, readable character silhouettes, deliberate attack spacing, impactful hit reactions and special-move choreography.
+- Keep the project in Godot 4.8 and retain 3D character/lighting capability where it serves the presentation; side-scrolling does not automatically mean converting the entire project to 2D sprites.
+- The user's reference is a quality/presentation target, not permission to copy Shadow Fighter's proprietary characters, art, UI, music, levels or other assets. Create original assets and designs.
+- Preserve the existing nine fighter identities and their three specials each, four allies and skills, bosses, manual coin upgrades, gradual enemy scaling, audio settings and monetization safeguards wherever technically appropriate.
+- The current free-roam top-down arena is not the approved final presentation. Plan a controlled migration to side-view combat, with a safe baseline/branch and staged validation before replacing the playable scene.
+- First design and document the target camera/combat plane, movement and collision model, character scale/rig requirements, animation state machine, enemy approach/spacing, background parallax, arena layout and mobile control layout. Then implement a vertical slice with one fighter, one enemy type, one arena and core movement/attack/hit reaction. Validate Android export and ask the user to test before migrating the remaining roster.
+- Do not add new unrelated features until the vertical slice proves the new presentation works.
+- Do not promise a premium result until actual character art, animation, environments and combat feel are visibly delivered and device-tested.
