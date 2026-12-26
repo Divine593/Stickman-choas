@@ -139,9 +139,19 @@ func _build_visual() -> void:
 	visual = Node3D.new()
 	add_child(visual)
 
-	var armor_color := Color(0.91, 0.25, 0.18) if not is_boss else Color(0.24, 0.29, 0.38)
-	var dark_color := Color(0.12, 0.045, 0.055) if not is_boss else Color(0.025, 0.035, 0.065)
-	var trim_color := Color(1.0, 0.57, 0.24) if not is_boss else Color(1.0, 0.22, 0.12)
+	var armor_color := Color(0.91, 0.25, 0.18)
+	var dark_color := Color(0.12, 0.045, 0.055)
+	var trim_color := Color(1.0, 0.57, 0.24)
+	if is_boss:
+		armor_color = Color(0.24, 0.29, 0.38)
+		dark_color = Color(0.025, 0.035, 0.065)
+		trim_color = Color(1.0, 0.22, 0.12)
+		if boss_title == "VOLT TYRANT":
+			armor_color = Color(0.035, 0.28, 0.38)
+			trim_color = Color(0.2, 0.9, 1.0)
+		elif boss_title == "VOID REAPER":
+			armor_color = Color(0.22, 0.09, 0.34)
+			trim_color = Color(0.82, 0.32, 1.0)
 	var armor := _material(armor_color)
 	var dark := _material(dark_color)
 	var trim := _material(trim_color)
@@ -164,9 +174,14 @@ func _build_visual() -> void:
 	head_instance.position.y = 1.83
 	visual.add_child(head_instance)
 
-	core_material = _material(Color(1.0, 0.45, 0.12))
+	var core_color := Color(1.0, 0.45, 0.12)
+	if is_boss and boss_title == "VOLT TYRANT":
+		core_color = Color(0.2, 0.9, 1.0)
+	elif is_boss and boss_title == "VOID REAPER":
+		core_color = Color(0.82, 0.32, 1.0)
+	core_material = _material(core_color)
 	core_material.emission_enabled = true
-	core_material.emission = Color(0.25, 0.035, 0.01)
+	core_material.emission = core_color.darkened(0.7)
 	core_material.emission_energy_multiplier = 0.2
 	var core_mesh := SphereMesh.new()
 	core_mesh.radius = 0.105
@@ -220,8 +235,8 @@ func _spawn_boss_telegraph() -> void:
 		boss_telegraph.queue_free()
 	boss_telegraph = MeshInstance3D.new()
 	var mesh := TorusMesh.new()
-	mesh.inner_radius = 2.35
-	mesh.outer_radius = 2.52
+	mesh.inner_radius = 4.15
+	mesh.outer_radius = 4.32
 	mesh.rings = 40
 	mesh.ring_segments = 8
 	boss_telegraph.mesh = mesh
