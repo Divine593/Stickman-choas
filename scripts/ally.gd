@@ -699,6 +699,7 @@ func _build_visual() -> void:
 			bow.material_override = armor
 			bow.position = Vector3(0.48, 1.15, -0.08)
 			visual.add_child(bow)
+	_refresh_upgrade_visuals()
 
 func set_upgrade_rank(rank: int) -> void:
 	upgrade_rank = clampi(rank, 0, 20)
