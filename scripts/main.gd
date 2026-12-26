@@ -49,7 +49,7 @@ var mobile_directions: Dictionary = {}
 var pause_overlay: ColorRect
 var pause_button: Button
 var dodge_button: Button
-var special_button: Button
+var special_buttons: Array[Button] = []
 var is_paused := false
 var title_overlay: ColorRect
 var fighter_choice_buttons: Array[Button] = []
@@ -76,8 +76,12 @@ func _process(_delta: float) -> void:
 	if is_instance_valid(player):
 		if is_instance_valid(dodge_button):
 			dodge_button.text = "DODGE" if player.dash_cooldown <= 0.05 else "DODGE %.1f" % player.dash_cooldown
-		if is_instance_valid(special_button):
-			special_button.text = "SPECIAL" if player.special_cooldown <= 0.05 else "SPEC %.1f" % player.special_cooldown
+		for i in range(special_buttons.size()):
+			var ability_button: Button = special_buttons[i]
+			if is_instance_valid(ability_button):
+				var cooldown: float = player.get_special_cooldown(i)
+				ability_button.text = player.get_special_name(i) if cooldown <= 0.05 else "WAIT  %.1fs" % cooldown
+				ability_button.disabled = cooldown > 0.05
 	_prune_enemies()
 	if round_started and not round_over and enemies.is_empty():
 		_finish_round(true)
@@ -492,17 +496,25 @@ func _build_touch_controls() -> void:
 
 	var jump := _make_touch_button("JUMP", Vector2(-182, -104), Vector2(104, 72), Vector2(1, 1))
 	var attack := _make_touch_button("HIT", Vector2(-70, -104), Vector2(104, 72), Vector2(1, 1))
-	dodge_button = _make_touch_button("DODGE", Vector2(-126, -24), Vector2(104, 62), Vector2(1, 1))
-	special_button = _make_touch_button("SPECIAL", Vector2(-238, -24), Vector2(104, 62), Vector2(1, 1))
+	dodge_button = _make_touch_button("DODGE", Vector2(-350, -104), Vector2(104, 62), Vector2(1, 1))
 	dodge_button.add_theme_font_size_override("font_size", 14)
-	special_button.add_theme_font_size_override("font_size", 14)
+	special_buttons.clear()
+	var special_names := ["SPECIAL I", "SPECIAL II", "ULTIMATE"]
+	var special_colors := [Color(0.18, 0.88, 0.72), Color(0.35, 0.68, 1.0), Color(0.95, 0.42, 0.18)]
+	for i in range(3):
+		var ability_button := _make_touch_button(special_names[i], Vector2(-350 + i * 112, -24), Vector2(104, 62), Vector2(1, 1))
+		ability_button.add_theme_font_size_override("font_size", 11)
+		ability_button.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0))
+		ability_button.add_theme_stylebox_override("normal", _panel_style(Color(0.045, 0.075, 0.11), special_colors[i]))
+		ability_button.add_theme_stylebox_override("disabled", _panel_style(Color(0.025, 0.035, 0.05), Color(0.28, 0.34, 0.4)))
+		ability_button.pressed.connect(func(slot: int = i): player.request_special(slot))
+		special_buttons.append(ability_button)
 	pause_button = _make_touch_button("Ⅱ", Vector2(-74, 112), Vector2(52, 48), Vector2(1, 0))
 	pause_button.add_theme_font_size_override("font_size", 22)
 	pause_button.pressed.connect(_toggle_pause)
 	jump.button_down.connect(func(): player.request_jump())
 	attack.button_down.connect(func(): player.request_attack())
 	dodge_button.button_down.connect(func(): player.request_dash())
-	special_button.button_down.connect(func(): player.request_special())
 
 
 func _build_shop_overlay() -> void:
