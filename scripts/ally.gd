@@ -15,6 +15,7 @@ var downed := false
 var health_fill: MeshInstance3D
 var health_back: MeshInstance3D
 var hit_flash_timer := 0.0
+var damage_cooldown := 0.0
 
 func _ready() -> void:
 	add_to_group("allies")
@@ -36,6 +37,7 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(leader) or downed:
 		return
 	hit_flash_timer = maxf(0.0, hit_flash_timer - delta)
+	damage_cooldown = maxf(0.0, damage_cooldown - delta)
 	attack_timer = maxf(0.0, attack_timer - delta)
 	heal_timer = maxf(0.0, heal_timer - delta)
 	var enemies := get_tree().get_nodes_in_group("enemies")
@@ -70,7 +72,10 @@ func _physics_process(delta: float) -> void:
 		else:
 			desired = global_position
 		if nearest <= attack_range and attack_timer <= 0.0 and target.has_method("take_damage"):
-			target.take_damage(ally_damage(), Vector3.ZERO)
+			if ally_type == 3:
+				_fire_ranger_arrow(target)
+			else:
+				target.take_damage(ally_damage(), Vector3.ZERO)
 			attack_timer = [1.15, 1.8, 1.35, 1.55][ally_type]
 			if visual:
 				visual.scale = Vector3(1.18, 0.88, 1.18)
@@ -97,8 +102,9 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
-	if downed or health <= 0.0:
+	if downed or health <= 0.0 or damage_cooldown > 0.0:
 		return
+	damage_cooldown = 0.28
 	health = maxf(0.0, health - amount)
 	hit_flash_timer = 0.18
 	velocity += knockback * 2.0
@@ -136,6 +142,33 @@ func _build_health_bar() -> void:
 	fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	health_fill.material_override = fill_material
 	bar_root.add_child(health_fill)
+
+func _fire_ranger_arrow(target: Node3D) -> void:
+	if not is_instance_valid(target):
+		return
+	var arrow := MeshInstance3D.new()
+	var arrow_mesh := BoxMesh.new()
+	arrow_mesh.size = Vector3(0.075, 0.075, 0.62)
+	arrow.mesh = arrow_mesh
+	var arrow_material := StandardMaterial3D.new()
+	arrow_material.albedo_color = Color(0.72, 0.48, 1.0)
+	arrow_material.emission_enabled = true
+	arrow_material.emission = Color(0.58, 0.3, 1.0)
+	arrow_material.emission_energy_multiplier = 1.6
+	arrow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	arrow.material_override = arrow_material
+	arrow.global_position = global_position + Vector3(0.42, 1.28, -0.12)
+	var destination := target.global_position + Vector3.UP * 0.9
+	arrow.look_at(destination, Vector3.UP)
+	get_tree().current_scene.add_child(arrow)
+	var tween := create_tween()
+	tween.tween_property(arrow, "global_position", destination, 0.3)
+	tween.tween_callback(func():
+		if is_instance_valid(target) and target.has_method("take_damage") and target.global_position.distance_to(destination) < 1.9:
+			target.take_damage(ally_damage(), (destination - global_position).normalized() * 0.5)
+		if is_instance_valid(arrow):
+			arrow.queue_free()
+	)
 
 func ally_damage() -> float:
 	return [17.0, 9.0, 15.0, 14.0][ally_type]
