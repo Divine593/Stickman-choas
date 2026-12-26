@@ -23,6 +23,12 @@ func _ready() -> void:
 	elif ally_type == 3:
 		max_health = 85.0
 	health = max_health
+	var collision := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.32
+	capsule.height = 1.8
+	collision.shape = capsule
+	add_child(collision)
 	_build_visual()
 	_build_health_bar()
 
