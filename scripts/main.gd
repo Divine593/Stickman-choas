@@ -64,6 +64,7 @@ var upgrade_target_is_ally := false
 var upgrade_ally_selection := 0
 var upgrade_summary_label: Label
 var upgrade_target_label: Label
+var upgrade_detail_label: Label
 var upgrade_buttons: Array[Button] = []
 var fighter_upgrades: Dictionary = {}
 var ally_upgrades: Dictionary = {}
@@ -577,14 +578,14 @@ func _build_shop_overlay() -> void:
 	panel.anchor_bottom = 0.5
 	panel.offset_left = -175
 	panel.offset_right = 175
-	panel.offset_top = -295
-	panel.offset_bottom = 295
+	panel.offset_top = -330
+	panel.offset_bottom = 330
 	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.025, 0.045, 0.075, 0.99), Color(0.95, 0.48, 0.22, 0.95)))
 	shop_overlay.add_child(panel)
 
 	var stack := VBoxContainer.new()
 	stack.alignment = BoxContainer.ALIGNMENT_CENTER
-	stack.add_theme_constant_override("separation", 12)
+	stack.add_theme_constant_override("separation", 8)
 	panel.add_child(stack)
 	var heading := _label("ARENA SUPPLY SHOP", 24, Color(0.96, 0.98, 1.0))
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -695,6 +696,10 @@ func _build_upgrade_overlay() -> void:
 	var description := _label("FIVE LEVELS EACH • PERMANENT UPGRADES", 11, Color(0.58, 0.72, 0.82))
 	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(description)
+	upgrade_detail_label = _label("", 10, Color(0.72, 0.82, 0.9))
+	upgrade_detail_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	upgrade_detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(upgrade_detail_label)
 	upgrade_buttons.clear()
 	for i in range(4):
 		var upgrade_button := _menu_button("", [Color(0.95, 0.48, 0.22), Color(0.2, 0.68, 1.0), Color(0.3, 0.82, 0.58), Color(0.72, 0.48, 1.0)][i])
@@ -724,6 +729,7 @@ func _refresh_upgrade_lab() -> void:
 	var identity := upgrade_ally_selection if upgrade_target_is_ally else selected_fighter_style
 	var target_name: String = ALLY_NAMES[identity] if upgrade_target_is_ally else FIGHTER_NAMES[identity]
 	upgrade_target_label.text = target_name
+	upgrade_detail_label.text = "Power: +3 attack / +2.5 ally damage   •   Vitality: +12 / +14 HP\\nAgility: +0.35 / +0.25 speed   •   Mastery: +8% special damage / -6% skill cooldown"
 	upgrade_summary_label.text = "COINS: %05d   •   %s" % [total_coins, "ALLY PROGRESSION" if upgrade_target_is_ally else "FIGHTER PROGRESSION"]
 	var bucket := _upgrade_bucket(upgrade_target_is_ally, identity)
 	for i in range(4):
@@ -759,12 +765,42 @@ func _purchase_upgrade(stat_index: int) -> void:
 	source[key] = bucket
 	if upgrade_target_is_ally:
 		ally_upgrades = source
+		for active_ally in allies:
+			if is_instance_valid(active_ally) and int(active_ally.get("ally_type")) == identity:
+				_apply_ally_upgrades_live(active_ally, identity)
 	else:
 		fighter_upgrades = source
+		if is_instance_valid(player) and selected_fighter_style == identity:
+			_apply_fighter_upgrade_delta(player, stat)
 	_save_profile()
 	_update_scoreboard()
 	_refresh_upgrade_lab()
 	upgrade_summary_label.text = "%s UPGRADED • LEVEL %d" % [ALLY_NAMES[identity] if upgrade_target_is_ally else FIGHTER_NAMES[identity], level + 1]
+
+
+func _apply_fighter_upgrade_delta(target: ChaosFighter, stat: String) -> void:
+	match stat:
+		"power":
+			target.attack_damage += 3.0
+		"vitality":
+			target.max_health += 12.0
+			target.health = minf(target.max_health, target.health + 12.0)
+			target.health_changed.emit(target.health, target.max_health)
+		"agility":
+			target.upgrade_move_speed_bonus += 0.35
+		"mastery":
+			target.special_power_multiplier += 0.08
+
+func _apply_ally_upgrades_live(target: Node3D, identity: int) -> void:
+	var bucket := _upgrade_bucket(true, identity)
+	var old_max := float(target.get("max_health"))
+	target.set("upgrade_attack_bonus", float(bucket["power"]) * 2.5)
+	target.set("upgrade_speed_bonus", float(bucket["agility"]) * 0.25)
+	target.set("skill_cooldown_multiplier", 1.0 - float(bucket["mastery"]) * 0.06)
+	var new_max := [100.0, 112.0, 190.0, 92.0][identity] + float(bucket["vitality"]) * 14.0
+	target.set("max_health", new_max)
+	target.set("health", minf(new_max, float(target.get("health")) + new_max - old_max))
+	target.set("move_speed", [5.8, 5.0, 4.5, 5.5][identity] + float(bucket["agility"]) * 0.25)
 
 func _open_upgrade_lab() -> void:
 	if not is_instance_valid(upgrade_overlay):
