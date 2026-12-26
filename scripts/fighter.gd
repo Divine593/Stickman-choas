@@ -206,7 +206,7 @@ func activate_special() -> void:
 				var distance := candidate.global_position.distance_to(global_position)
 				if distance <= 3.8:
 					candidate.take_damage(20.0, (candidate.global_position - global_position).normalized() * 0.8)
-				total_drained += 20.0
+					total_drained += 20.0
 		if total_drained > 0.0:
 			health = minf(max_health, health + total_drained * 0.35)
 			health_changed.emit(health, max_health)
