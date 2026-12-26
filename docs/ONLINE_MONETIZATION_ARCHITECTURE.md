@@ -14,7 +14,7 @@ Stickman Chaos is an **offline-playable, online-enabled, ad-supported** Android 
 ### 1. Rewarded video (primary ad format)
 
 Offer clearly optional rewarded placements at natural decision points:
-- Double the coins earned after a completed match.
+- Earn a fixed +50-coin shop bonus after completing a rewarded video.
 - Claim a small bonus after a daily challenge.
 - Continue once after defeat, where the mode supports a revive.
 - Try a fighter or cosmetic in a time-limited preview.
@@ -49,7 +49,7 @@ Do not sell gameplay power that makes free play unfair. Use Google Play Billing 
 
 The project now has `scripts/monetization_manager.gd`, a small Android-only adapter. It loads the AdMob configuration scene only on Android, so desktop/editor gameplay remains usable without a native ads runtime. The shop offers an optional rewarded-video placement for 50 coins. Reward currency is granted only from the SDK's `rewarded_ad_user_earned_reward` callback, and repeated callbacks for one ad are ignored.
 
-The current manager supports the rewarded placement and consent gating. Interstitial placement and billing are still future work.
+The manager supports rewarded video and interstitial ads. Rewarded video is offered in the shop for +50 coins. Interstitials are considered only when the player chooses to continue after at least three won rounds and at least 180 seconds have elapsed since the previous interstitial. They never interrupt an active fight. A privacy-options entry point is included in the shop when UMP says it is required. Billing is still future work.
 - is_ads_ready()
 - show_rewarded(placement_id)
 - show_interstitial(placement_id)
@@ -108,4 +108,4 @@ For the first release, avoid building a custom backend unless a feature truly ne
 
 ## Current status
 
-Current state: AdMob v7.1 is pinned for Godot 4.8, installed by CI, and wired to the optional rewarded coin placement using Google's test IDs and UMP consent callbacks. It is **not yet physically tested on Android**. The repository has no production ad IDs, Play Billing integration, cloud backend, finished privacy policy, or release-ready store compliance package.
+Current state: AdMob v7.1 is pinned for Godot 4.8, installed by CI, and wired to the optional rewarded coin placement using Google's test IDs and UMP consent callbacks. It is **not yet physically tested on Android**. The repository has no production ad IDs, Play Billing integration, cloud backend, finished privacy policy, or release-ready store compliance package. The new rewarded/interstitial paths still need physical Android testing with test inventory.
