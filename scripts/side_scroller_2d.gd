@@ -183,7 +183,7 @@ func _make_tap_button(label: String, pos: Vector2, size: Vector2, action: String
 		match action:
 			"jump": held_jump = true
 			"dodge": held_dodge = true
-			"attack": held_attack = true)
+			"attack": held_attack = true\n\t)
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
