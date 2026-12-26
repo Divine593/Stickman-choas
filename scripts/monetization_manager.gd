@@ -6,7 +6,7 @@ signal ads_ready
 
 const ADMOB_CONFIG_SCENE_PATH := "res://scenes/admob_config.tscn"
 
-var _admob: Node
+var _admob: Variant
 var _ads_allowed := false
 var _rewarded_loaded := false
 var _reward_in_progress := false
