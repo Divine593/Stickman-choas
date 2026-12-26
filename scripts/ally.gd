@@ -10,6 +10,7 @@ var max_follow_distance: float = 7.0
 var attack_timer := 0.0
 var skill_one_timer := 3.0
 var skill_two_timer := 9.0
+var skill_three_timer := 15.0
 var heal_timer := 0.0
 var revive_timer := 0.0
 var visual: Node3D
@@ -62,6 +63,7 @@ func _physics_process(delta: float) -> void:
 	attack_timer = maxf(0.0, attack_timer - delta)
 	skill_one_timer = maxf(0.0, skill_one_timer - delta)
 	skill_two_timer = maxf(0.0, skill_two_timer - delta)
+	skill_three_timer = maxf(0.0, skill_three_timer - delta)
 	heal_timer = maxf(0.0, heal_timer - delta)
 	revive_timer = maxf(0.0, revive_timer - delta)
 	shield_timer = maxf(0.0, shield_timer - delta)
@@ -120,6 +122,26 @@ func _physics_process(delta: float) -> void:
 				if is_instance_valid(target) and nearest < 13.0:
 					_ranger_marked_shot(target)
 					skill_two_timer = 16.0
+
+	# Skill three: a second distinct signature move for every companion.
+	# These are automatic combat decisions; no cooldown text or extra HUD is shown.
+	if skill_three_timer <= 0.0:
+		match ally_type:
+			0:
+				if is_instance_valid(target) and nearest < 12.0:
+					_blade_rush(enemies, target)
+					skill_three_timer = 24.0
+			1:
+				_medic_surge()
+				skill_three_timer = 28.0
+			2:
+				if is_instance_valid(target) and nearest < 8.0:
+					_guardian_fortress(enemies)
+					skill_three_timer = 26.0
+			3:
+				if is_instance_valid(target) and nearest < 16.0:
+					_ranger_piercing_line(enemies, target)
+					skill_three_timer = 22.0
 
 	# Basic attacks and formation movement.
 	var desired := _formation_position()
@@ -315,6 +337,84 @@ func _ranger_marked_shot(target: Node3D) -> void:
 		return
 	_fire_ranger_arrow(target, 58.0)
 	_spawn_hit_spark(target.global_position + Vector3.UP, ACCENTS[3])
+
+func _blade_rush(enemies: Array, target: Node3D) -> void:
+	if not is_instance_valid(target):
+		return
+	var start := global_position
+	var direction := target.global_position - start
+	direction.y = 0.0
+	if direction.length() < 0.1:
+		return
+	direction = direction.normalized()
+	var destination := target.global_position - direction * 1.15
+	destination.y = global_position.y
+	# The sword ally visibly tears through the battlefield, striking enemies
+	# along the dash lane instead of teleporting to a single target.
+	var steps := 7
+	for step in range(1, steps + 1):
+		var point: Vector3 = start.lerp(destination, float(step) / float(steps))
+		_spawn_slash(point + Vector3.UP * 1.0, ACCENTS[0], 1.35)
+		for enemy in enemies:
+			if _valid_enemy(enemy):
+				var to_enemy := enemy.global_position - point
+				to_enemy.y = 0.0
+				if to_enemy.length() < 1.05:
+					enemy.take_damage(13.0, direction * 1.15)
+	var dash_tween := create_tween()
+	dash_tween.tween_property(self, "global_position", destination, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	facing_target = direction
+	_play_attack_pose(true)
+
+func _medic_surge() -> void:
+	# A squad-wide burst of recovery plus a short movement boost.
+	_spawn_ring(global_position, ACCENTS[1], 6.2, 0.9)
+	var units := get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("allies")
+	for unit in units:
+		if not is_instance_valid(unit) or not unit is Node3D or unit == self:
+			continue
+		if unit.get("health") == null or unit.get("max_health") == null:
+			continue
+		if unit.get("downed") != null and bool(unit.get("downed")):
+			continue
+		if global_position.distance_to(unit.global_position) > 9.0:
+			continue
+		var maximum := float(unit.get("max_health"))
+		unit.set("health", minf(maximum, float(unit.get("health")) + 26.0))
+		if unit.has_signal("health_changed"):
+			unit.emit_signal("health_changed", float(unit.get("health")), maximum)
+		if unit.get("haste_timer") != null:
+			unit.set("haste_timer", maxf(float(unit.get("haste_timer")), 4.0))
+
+func _guardian_fortress(enemies: Array) -> void:
+	# Briefly becomes an immovable frontline anchor and knocks enemies away.
+	shield_timer = maxf(shield_timer, 7.0)
+	_spawn_ring(global_position, ACCENTS[2], 6.8, 1.0)
+	for enemy in enemies:
+		if _valid_enemy(enemy) and global_position.distance_to(enemy.global_position) < 5.2:
+			var push := (enemy.global_position - global_position).normalized()
+			enemy.take_damage(30.0, push * 5.0)
+	_play_attack_pose(true)
+
+func _ranger_piercing_line(enemies: Array, target: Node3D) -> void:
+	if not is_instance_valid(target):
+		return
+	var origin := global_position + Vector3.UP * 1.15
+	var direction := target.global_position - global_position
+	direction.y = 0.0
+	if direction.length() < 0.1:
+		return
+	direction = direction.normalized()
+	_spawn_slash(origin + direction * 3.0, ACCENTS[3], 3.2)
+	for enemy in enemies:
+		if not _valid_enemy(enemy):
+			continue
+		var relative := enemy.global_position - global_position
+		relative.y = 0.0
+		var along := relative.dot(direction)
+		var sideways := (relative - direction * along).length()
+		if along > 0.0 and along < 15.0 and sideways < 1.25:
+			_fire_ranger_arrow(enemy, 34.0)
 
 func _valid_enemy(enemy: Variant) -> bool:
 	return is_instance_valid(enemy) and enemy is Node3D and enemy.get("health") != null and float(enemy.get("health")) > 0.0 and enemy.has_method("take_damage")
