@@ -20,7 +20,15 @@ var defeated_count := 0
 var wave_number := 1
 var total_score := 0
 var total_coins := 0
+var second_wind_tokens := 0
 var coin_label: Label
+var shop_coin_label: Label
+var shop_message_label: Label
+var shop_overlay: ColorRect
+var shop_button: Button
+var shop_open := false
+const REVIVE_TOKEN_COST := 100
+const MAX_REVIVE_TOKENS := 3
 const PROFILE_PATH := "user://stickman_chaos_profile.cfg"
 var mobile_directions: Dictionary = {}
 var pause_overlay: ColorRect
@@ -294,6 +302,7 @@ func _build_hud() -> void:
 
 	_build_touch_controls()
 	_build_pause_overlay()
+	_build_shop_overlay()
 
 func _build_title_screen() -> void:
 	title_overlay = ColorRect.new()
@@ -402,6 +411,94 @@ func _build_touch_controls() -> void:
 	attack.button_down.connect(func(): player.request_attack())
 	dodge.button_down.connect(func(): player.request_dash())
 	special.button_down.connect(func(): player.request_special())
+
+
+func _build_shop_overlay() -> void:
+	shop_button = _make_touch_button("SHOP", Vector2(-158, 112), Vector2(78, 48), Vector2(1, 0))
+	shop_button.add_theme_font_size_override("font_size", 14)
+	shop_button.pressed.connect(_open_shop)
+
+	shop_overlay = ColorRect.new()
+	shop_overlay.name = "ShopOverlay"
+	shop_overlay.color = Color(0.008, 0.015, 0.03, 0.9)
+	shop_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shop_overlay.visible = false
+	shop_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	shop_overlay.process_mode = Node.PROCESS_MODE_ALWAYS
+	hud.add_child(shop_overlay)
+
+	var panel := PanelContainer.new()
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -175
+	panel.offset_right = 175
+	panel.offset_top = -190
+	panel.offset_bottom = 190
+	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.025, 0.045, 0.075, 0.99), Color(0.95, 0.48, 0.22, 0.95)))
+	shop_overlay.add_child(panel)
+
+	var stack := VBoxContainer.new()
+	stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.add_theme_constant_override("separation", 12)
+	panel.add_child(stack)
+	var heading := _label("ARENA SUPPLY SHOP", 24, Color(0.96, 0.98, 1.0))
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(heading)
+	shop_coin_label = _label("YOUR COINS: %05d" % total_coins, 16, Color(0.72, 1.0, 0.72))
+	shop_coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(shop_coin_label)
+	var item := _label("SECOND WIND TOKEN\nRevive once after defeat with 35 health\nMaximum owned: 3", 14, Color(0.78, 0.86, 0.94))
+	item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(item)
+	var buy := _menu_button("BUY TOKEN  •  100 COINS", Color(0.95, 0.48, 0.22))
+	buy.pressed.connect(_buy_revive_token)
+	stack.add_child(buy)
+	shop_message_label = _label("OWNED: %d" % second_wind_tokens, 13, Color(0.72, 0.82, 0.9))
+	shop_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(shop_message_label)
+	var close := _menu_button("CLOSE SHOP", Color(0.18, 0.88, 0.72))
+	close.pressed.connect(_close_shop)
+	stack.add_child(close)
+
+func _open_shop() -> void:
+	if not is_instance_valid(shop_overlay):
+		return
+	shop_open = true
+	shop_overlay.visible = true
+	_update_shop_labels()
+	get_tree().paused = true
+
+func _close_shop() -> void:
+	shop_open = false
+	if is_instance_valid(shop_overlay):
+		shop_overlay.visible = false
+	if not is_paused:
+		get_tree().paused = false
+
+func _buy_revive_token() -> void:
+	if second_wind_tokens >= MAX_REVIVE_TOKENS:
+		if is_instance_valid(shop_message_label):
+			shop_message_label.text = "TOKEN LIMIT REACHED"
+		return
+	if total_coins < REVIVE_TOKEN_COST:
+		if is_instance_valid(shop_message_label):
+			shop_message_label.text = "NOT ENOUGH COINS"
+		return
+	total_coins -= REVIVE_TOKEN_COST
+	second_wind_tokens += 1
+	_save_profile()
+	_update_scoreboard()
+	_update_shop_labels()
+	if is_instance_valid(shop_message_label):
+		shop_message_label.text = "PURCHASED • OWNED: %d" % second_wind_tokens
+
+func _update_shop_labels() -> void:
+	if is_instance_valid(shop_coin_label):
+		shop_coin_label.text = "YOUR COINS: %05d" % total_coins
+	if is_instance_valid(shop_message_label):
+		shop_message_label.text = "OWNED: %d / %d" % [second_wind_tokens, MAX_REVIVE_TOKENS]
 
 func _build_pause_overlay() -> void:
 	pause_overlay = ColorRect.new()
@@ -563,9 +660,30 @@ func _finish_round(won: bool) -> void:
 		total_coins += 25
 		_save_profile()
 	_update_scoreboard()
-	_update_status("ARENA CLEARED  •  TAP RESTART" if won else "DEFEATED  •  TAP RESTART")
+	_update_status("ARENA CLEARED  •  TAP RESTART" if won else "DEFEATED  •  USE A TOKEN OR RESTART")
 	restart_button = _make_touch_button("RESTART", Vector2(-92, -84), Vector2(184, 64), Vector2(0.5, 0.5))
-	restart_button.pressed.connect(_restart_round)
+	if not won and second_wind_tokens > 0:
+		restart_button.text = "USE REVIVE"
+		restart_button.pressed.connect(_use_second_wind)
+	else:
+		restart_button.pressed.connect(_restart_round)
+
+func _use_second_wind() -> void:
+	if not round_over or second_wind_tokens <= 0 or not is_instance_valid(player):
+		return
+	second_wind_tokens -= 1
+	player.defeated_state = false
+	player.health = 35.0
+	player.velocity = Vector3.ZERO
+	player.invulnerable_timer = 1.5
+	player.health_changed.emit(player.health, player.max_health)
+	if is_instance_valid(restart_button):
+		restart_button.queue_free()
+	restart_button = null
+	round_over = false
+	_save_profile()
+	_update_scoreboard()
+	_update_status("SECOND WIND • KEEP FIGHTING")
 
 func _load_profile() -> void:
 	var profile := ConfigFile.new()
@@ -573,11 +691,13 @@ func _load_profile() -> void:
 		total_coins = 0
 		return
 	total_coins = maxi(0, int(profile.get_value("economy", "coins", 0)))
+	second_wind_tokens = clampi(int(profile.get_value("economy", "revive_tokens", 0)), 0, MAX_REVIVE_TOKENS)
 
 func _save_profile() -> void:
 	var profile := ConfigFile.new()
 	profile.load(PROFILE_PATH)
 	profile.set_value("economy", "coins", maxi(0, total_coins))
+	profile.set_value("economy", "revive_tokens", clampi(second_wind_tokens, 0, MAX_REVIVE_TOKENS))
 	profile.set_value("progress", "best_wave", maxi(wave_number, int(profile.get_value("progress", "best_wave", 1))))
 	profile.set_value("progress", "total_score", maxi(total_score, int(profile.get_value("progress", "total_score", 0))))
 	profile.save(PROFILE_PATH)
@@ -587,6 +707,7 @@ func _update_status(value: String) -> void:
 		status_label.text = value
 
 func _restart_round() -> void:
+	_close_shop()
 	is_paused = false
 	get_tree().paused = false
 	if is_instance_valid(pause_overlay):
