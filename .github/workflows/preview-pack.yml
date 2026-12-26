@@ -9,7 +9,6 @@ on:
       - "scripts/enemy.gd"
       - "scripts/preview_gallery.gd"
       - "scenes/preview_gallery.tscn"
-      - "scripts/generate_combat_sfx.py"
       - "README_PREVIEW.md"
       - "preview-pack/**"
       - ".github/workflows/preview-pack.yml"
@@ -34,8 +33,8 @@ jobs:
           if grep -Eq "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script" /tmp/godot-preview.log; then
             exit 1
           fi
-      - name: Generate combat sound effects
-        run: python3 scripts/generate_combat_sfx.py
+      - name: Download curated CC0 combat audio
+        run: bash scripts/setup_audio_assets.sh
       - name: Assemble preview pack
         run: |
           mkdir -p preview-pack/source preview-pack/scenes preview-pack/audio
@@ -43,7 +42,8 @@ jobs:
           cp scripts/preview_gallery.gd preview-pack/source/
           cp scenes/preview_gallery.tscn preview-pack/scenes/
           cp README_PREVIEW.md preview-pack/README.md
-          cp assets/audio/*.wav preview-pack/audio/
+          cp assets/audio/*.ogg preview-pack/audio/
+          cp assets/audio/README.md preview-pack/audio/README.txt
           cd preview-pack
           zip -r ../StickmanChaos-Preview-Pack.zip .
       - name: Upload preview ZIP
