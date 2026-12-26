@@ -1,6 +1,8 @@
 # Shadow Knight asset import report
 
+- `assets/shadow_knight/AUDIT_TRIGGER.txt` — 77 bytes
 - `assets/shadow_knight/IMPORT_NOTES.md` — 681 bytes
+- `assets/shadow_knight/IMPORT_REPORT.md` — 2641 bytes
 - `assets/shadow_knight/animation_manifest.json` — 1290 bytes
 - `assets/shadow_knight/attack_01.png` — 100351 bytes; PNG 256x256 RGBA; transparent pixels: 65536
 - `assets/shadow_knight/attack_02.png` — 101413 bytes; PNG 256x256 RGBA; transparent pixels: 65536
