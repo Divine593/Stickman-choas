@@ -37,6 +37,9 @@ var speed_boost_timer := 0.0
 var special_flash_timer := 0.0
 var upgrade_move_speed_bonus := 0.0
 var special_power_multiplier := 1.0
+var upgrade_rank := 0
+var upgrade_aura: MeshInstance3D
+var upgrade_crown: MeshInstance3D
 @export_range(0, 8) var fighter_style := 0
 var dash_timer := 0.0
 var dash_cooldown := 0.0
@@ -672,6 +675,7 @@ func _build_visual() -> void:
 	left_leg = _add_limb(visual, Vector3(-0.17, 0.68, 0.0), Vector3(0.19, 0.66, 0.22), dark_material)
 	right_leg = _add_limb(visual, Vector3(0.17, 0.68, 0.0), Vector3(0.19, 0.66, 0.22), dark_material)
 	_build_style_gear(accent_material, trim_material, dark_material)
+	_refresh_upgrade_visuals()
 
 func _build_style_gear(accent: Material, trim: Material, dark: Material) -> void:
 	# Lightweight procedural equipment gives every fighter a recognisable silhouette.
@@ -772,3 +776,53 @@ func _play_combat_sound(key: String, volume_db: float = 0.0, pitch: float = 1.0)
 	var manager := get_tree().get_first_node_in_group("sound_manager")
 	if manager and manager.has_method("play_sfx"):
 		manager.play_sfx(key, volume_db, pitch)
+
+func set_upgrade_rank(rank: int) -> void:
+	upgrade_rank = clampi(rank, 0, 20)
+	if is_instance_valid(visual):
+		_refresh_upgrade_visuals()
+
+func _refresh_upgrade_visuals() -> void:
+	if not is_instance_valid(visual):
+		return
+	var accent := Color(0.18, 0.9, 0.78)
+	match fighter_style:
+		1: accent = Color(1.0, 0.56, 0.2)
+		2: accent = Color(0.68, 0.42, 1.0)
+		3: accent = Color(0.25, 0.66, 1.0)
+		4: accent = Color(0.3, 0.86, 1.0)
+		5: accent = Color(0.95, 0.22, 0.38)
+		6: accent = Color(0.76, 1.0, 0.28)
+		7: accent = Color(1.0, 0.48, 0.2)
+		8: accent = Color(0.3, 0.75, 1.0)
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = accent
+	glow.emission_enabled = true
+	glow.emission = accent
+	glow.emission_energy_multiplier = 1.15
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if not is_instance_valid(upgrade_aura):
+		upgrade_aura = MeshInstance3D.new()
+		upgrade_aura.name = "UpgradeAura"
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.57
+		ring.outer_radius = 0.68
+		upgrade_aura.mesh = ring
+		upgrade_aura.position.y = 0.09
+		visual.add_child(upgrade_aura)
+	upgrade_aura.material_override = glow
+	upgrade_aura.visible = upgrade_rank >= 2
+	var aura_scale := 1.0 + float(upgrade_rank) * 0.012
+	upgrade_aura.scale = Vector3(aura_scale, 1.0, aura_scale)
+	if not is_instance_valid(upgrade_crown):
+		upgrade_crown = MeshInstance3D.new()
+		upgrade_crown.name = "AscensionCrown"
+		var crown := TorusMesh.new()
+		crown.inner_radius = 0.25
+		crown.outer_radius = 0.32
+		upgrade_crown.mesh = crown
+		upgrade_crown.position = Vector3(0.0, 2.12, 0.0)
+		visual.add_child(upgrade_crown)
+	upgrade_crown.material_override = glow
+	upgrade_crown.visible = upgrade_rank >= 8
+	upgrade_crown.scale = Vector3.ONE * (1.0 + float(maxi(0, upgrade_rank - 8)) * 0.025)
