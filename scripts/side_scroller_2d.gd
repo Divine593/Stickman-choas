@@ -37,8 +37,10 @@ var held_dodge := false
 var attack_anim := 0.0
 var enemy_attack_anim := 0.0
 var ui_layer: CanvasLayer
+var player_sprite: AnimatedSprite2D
 
 func _ready() -> void:
+	_setup_player_sprite()
 	_build_mobile_controls()
 	queue_redraw()
 
@@ -101,6 +103,7 @@ func _process(delta: float) -> void:
 		_finish("DEFEATED")
 	elif enemy_hp <= 0.0:
 		_finish("VICTORY")
+	_update_player_sprite()
 	queue_redraw()
 
 func is_on_floor_2d() -> bool:
@@ -111,6 +114,8 @@ func _player_attack() -> void:
 	combo_window = 0.78
 	attack_cooldown = 0.31
 	attack_anim = 0.30
+	if is_instance_valid(player_sprite):
+		player_sprite.play("attack")
 	var distance := enemy_x - player_x
 	if signf(distance) == facing and absf(distance) < 190.0 and absf(player_y - enemy_y) < 115.0:
 		var damage := 12.0 + float(combo_step) * 3.0
@@ -146,6 +151,55 @@ func _restart() -> void:
 			if child is Button and child.text == "FIGHT AGAIN":
 				child.queue_free()
 	queue_redraw()
+
+func _setup_player_sprite() -> void:
+	var frames := SpriteFrames.new()
+	var definitions := {
+		"idle": {"fps": 6.0, "loop": true, "prefix": "idle"},
+		"run": {"fps": 12.0, "loop": true, "prefix": "run"},
+		"jump": {"fps": 10.0, "loop": false, "prefix": "jump"},
+		"attack": {"fps": 14.0, "loop": false, "prefix": "attack"}
+	}
+	for animation_name in definitions.keys():
+		var definition: Dictionary = definitions[animation_name]
+		frames.add_animation(animation_name)
+		frames.set_animation_speed(animation_name, float(definition["fps"]))
+		frames.set_animation_loop(animation_name, bool(definition["loop"]))
+		for frame_index in range(1, 7):
+			var frame_path := "res://assets/shadow_knight/%s_%02d.png" % [definition["prefix"], frame_index]
+			var texture := load(frame_path) as Texture2D
+			if texture == null:
+				push_error("Missing Shadow Knight animation frame: " + frame_path)
+				return
+			frames.add_frame(animation_name, texture)
+	player_sprite = AnimatedSprite2D.new()
+	player_sprite.name = "ShadowKnightAnimatedSprite"
+	player_sprite.sprite_frames = frames
+	player_sprite.position = Vector2(0, -118)
+	player_sprite.scale = Vector2(0.92, 0.92)
+	player_sprite.z_index = 5
+	add_child(player_sprite)
+	player_sprite.play("idle")
+
+func _update_player_sprite() -> void:
+	if not is_instance_valid(player_sprite):
+		return
+	player_sprite.position = Vector2(player_x, player_y - 118)
+	player_sprite.flip_h = facing < 0.0
+	if player_sprite.animation == "attack" and player_sprite.is_playing():
+		return
+	if player_sprite.animation == "jump" and player_sprite.is_playing():
+		return
+	if player_y < FLOOR_Y - 2.0:
+		if player_sprite.animation != "jump":
+			player_sprite.play("jump")
+		elif not player_sprite.is_playing():
+			player_sprite.frame = player_sprite.sprite_frames.get_frame_count("jump") - 1
+		return
+	var moving := absf(Input.get_axis("move_left", "move_right")) > 0.1 or held_left or held_right
+	var desired := "run" if moving else "idle"
+	if player_sprite.animation != desired:
+		player_sprite.play(desired)
 
 func _build_mobile_controls() -> void:
 	ui_layer = CanvasLayer.new()
@@ -197,7 +251,7 @@ func _draw() -> void:
 	_draw_stage(size)
 	_draw_health_bar(Vector2(64, 44), 470.0, player_hp, Color("#35d6c4"), "VANGUARD")
 	_draw_health_bar(Vector2(size.x - 534, 44), 470.0, enemy_hp, Color("#ff765f"), "RAIDER")
-	_draw_fighter(Vector2(player_x, player_y), facing, true)
+	draw_circle(Vector2(player_x, FLOOR_Y + 2), 39.0, Color(0.02, 0.04, 0.08, 0.40))
 	_draw_fighter(Vector2(enemy_x, enemy_y), enemy_facing, false)
 	if hit_flash > 0.0:
 		var hx := (player_x + enemy_x) * 0.5
