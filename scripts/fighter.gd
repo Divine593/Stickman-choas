@@ -29,8 +29,9 @@ var hit_flash_timer := 0.0
 var swing_timer := 0.0
 var defeated_state := false
 var mobile_dash_requested := false
-var mobile_special_requested := false
-var special_cooldown := 0.0
+var requested_special_slot := -1
+var special_cooldowns: Array[float] = [0.0, 0.0, 0.0]
+var special_animation_timer := 0.0
 var power_buff_timer := 0.0
 var speed_boost_timer := 0.0
 var special_flash_timer := 0.0
@@ -61,7 +62,9 @@ func _physics_process(delta: float) -> void:
 
 	attack_timer = maxf(0.0, attack_timer - delta)
 	dash_cooldown = maxf(0.0, dash_cooldown - delta)
-	special_cooldown = maxf(0.0, special_cooldown - delta)
+	for i in range(3):
+		special_cooldowns[i] = maxf(0.0, special_cooldowns[i] - delta)
+	special_animation_timer = maxf(0.0, special_animation_timer - delta)
 	power_buff_timer = maxf(0.0, power_buff_timer - delta)
 	speed_boost_timer = maxf(0.0, speed_boost_timer - delta)
 	move_speed = 12.5 if speed_boost_timer > 0.0 else 7.0
@@ -101,9 +104,11 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("attack") or mobile_attack_requested:
 		perform_attack()
 		mobile_attack_requested = false
-	if Input.is_action_just_pressed("special") or mobile_special_requested:
-		activate_special()
-		mobile_special_requested = false
+	if Input.is_action_just_pressed("special"):
+		activate_special(0)
+	if requested_special_slot >= 0:
+		activate_special(requested_special_slot)
+		requested_special_slot = -1
 
 	move_and_slide()
 	_update_character_motion(input_vector.length(), delta)
@@ -139,103 +144,352 @@ func request_attack() -> void:
 func request_dash() -> void:
 	mobile_dash_requested = true
 
-func request_special() -> void:
-	mobile_special_requested = true
+func request_special(slot: int = 0) -> void:
+	requested_special_slot = clampi(slot, 0, 2)
 
-func activate_special() -> void:
-	if special_cooldown > 0.0 or defeated_state or health <= 0.0:
+func get_special_cooldown(slot: int) -> float:
+	return special_cooldowns[clampi(slot, 0, 2)]
+
+func get_special_name(slot: int) -> String:
+	var names := [
+		["PULSE STRIKE", "BATTLE CRY", "CATACLYSM"],
+		["IGNITE", "COMBO BREAKER", "BERSERKER"],
+		["PHASE CUT", "SHADOW STEP", "VOID EXECUTION"],
+		["REPAIR", "AEGIS FIELD", "DIVINE GUARD"],
+		["ARC BOLT", "CHAIN STORM", "THUNDER GOD"],
+		["SOUL SIPHON", "BLOOD TIDE", "REAPER'S HARVEST"],
+		["AFTERBURN", "FLASH RUN", "SONIC OVERDRIVE"],
+		["QUAKE", "FAULTLINE", "WORLD BREAKER"],
+		["GUST", "VORTEX", "EYE OF THE STORM"]
+	]
+	return names[clampi(fighter_style, 0, 8)][clampi(slot, 0, 2)]
+
+func activate_special(slot: int = 0) -> void:
+	slot = clampi(slot, 0, 2)
+	if special_cooldowns[slot] > 0.0 or defeated_state or health <= 0.0:
 		return
-	special_cooldown = 8.0
+	var cooldowns := [6.0, 14.0, 30.0]
+	special_cooldowns[slot] = cooldowns[slot]
+	special_animation_timer = 0.7
 	special_flash_timer = 0.42
 	var sound_manager := get_tree().get_first_node_in_group("sound_manager")
 	if sound_manager and sound_manager.has_method("play_fighter_special"):
 		sound_manager.play_fighter_special(fighter_style)
 	else:
 		_play_combat_sound("special")
-	if fighter_style == 0:
-		# Vanguard: a close-range shockwave that clears space around the fighter.
-		_spawn_special_ring(Color(0.18, 0.95, 0.78), 3.5)
-		var sphere := SphereShape3D.new()
-		sphere.radius = 3.25
-		var query := PhysicsShapeQueryParameters3D.new()
-		query.shape = sphere
-		query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * 1.0)
-		query.exclude = [get_rid()]
-		query.collision_mask = 1
-		for hit in get_world_3d().direct_space_state.intersect_shape(query, 16):
-			var target: Object = hit.get("collider")
-			if target != null and target.has_method("take_damage"):
-				var away: Vector3 = target.global_position - global_position
-				away.y = 0.0
-				if away.length_squared() > 0.01:
-					target.take_damage(18.0, away.normalized() * 1.8)
-	elif fighter_style == 1:
-		# Striker: temporary damage surge for a short aggressive window.
-		power_buff_timer = 4.5
-		_spawn_special_ring(Color(1.0, 0.55, 0.16), 2.2)
-	elif fighter_style == 2:
-		# Phantom: phase-step forward and gain a longer invulnerability window.
-		var blink_direction := facing_direction.normalized()
-		var destination := global_position + blink_direction * 3.8
-		destination.x = clampf(destination.x, -10.4, 10.4)
-		destination.z = clampf(destination.z, -10.4, 10.4)
-		global_position = destination
-		velocity = blink_direction * 5.0
-		invulnerable_timer = maxf(invulnerable_timer, 0.95)
-		_spawn_special_ring(Color(0.68, 0.42, 1.0), 2.8)
-	elif fighter_style == 3:
-		# Sentinel: defensive barrier, restoring health and granting a longer guard window.
-		health = minf(max_health, health + 28.0)
-		invulnerable_timer = maxf(invulnerable_timer, 1.35)
-		health_changed.emit(health, max_health)
-		_spawn_special_ring(Color(0.25, 0.68, 1.0), 3.0)
-	elif fighter_style == 4:
-		# Volt: chain lightning jumps between nearby opponents.
-		var targets: Array[Node3D] = []
-		for candidate in get_tree().get_nodes_in_group("enemies"):
-			if candidate is Node3D and is_instance_valid(candidate) and candidate.has_method("take_damage"):
-				if candidate.global_position.distance_to(global_position) <= 6.0:
-					targets.append(candidate)
-		targets.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
-		for i in range(mini(3, targets.size())):
-			var target := targets[i]
-			var knockback: Vector3 = (target.global_position - global_position).normalized()
-			target.take_damage(22.0, knockback * 1.2)
-			_spawn_lightning_arc(target.global_position + Vector3.UP * 1.2, Color(0.3, 0.78, 1.0))
-		_spawn_special_ring(Color(0.3, 0.78, 1.0), 2.5)
-	elif fighter_style == 5:
-		# Reaper: drain nearby opponents and convert part of the damage into health.
-		var total_drained := 0.0
-		for candidate in get_tree().get_nodes_in_group("enemies"):
-			if candidate is Node3D and is_instance_valid(candidate) and candidate.has_method("take_damage"):
-				var distance: float = candidate.global_position.distance_to(global_position)
-				if distance <= 3.8:
-					candidate.take_damage(20.0, (candidate.global_position - global_position).normalized() * 0.8)
-					total_drained += 20.0
-		if total_drained > 0.0:
-			health = minf(max_health, health + total_drained * 0.35)
-			health_changed.emit(health, max_health)
-		_spawn_special_ring(Color(0.95, 0.18, 0.35), 3.2)
-	elif fighter_style == 6:
-		# Velocity: a sustained burst of extreme movement speed for repositioning and combos.
-		speed_boost_timer = 3.5
-		invulnerable_timer = maxf(invulnerable_timer, 0.35)
-		_spawn_special_ring(Color(0.72, 1.0, 0.22), 3.4)
-	elif fighter_style == 7:
-		# Titan: earthbreaker slam damages nearby foes and grants a brief guard.
-		_spawn_special_ring(Color(0.95, 0.48, 0.22), 4.2)
-		invulnerable_timer = maxf(invulnerable_timer, 0.8)
-		for candidate in get_tree().get_nodes_in_group("enemies"):
-			if candidate is Node3D and is_instance_valid(candidate) and candidate.has_method("take_damage") and candidate.global_position.distance_to(global_position) <= 4.8:
-				candidate.take_damage(32.0, (candidate.global_position - global_position).normalized() * 2.4)
-	else:
-		# Tempest: cyclone burst damages enemies in a wider radius.
-		_spawn_special_ring(Color(0.28, 0.72, 1.0), 4.0)
-		for candidate in get_tree().get_nodes_in_group("enemies"):
-			if candidate is Node3D and is_instance_valid(candidate) and candidate.has_method("take_damage"):
-				var offset: Vector3 = candidate.global_position - global_position
-				if offset.length() <= 5.5:
-					candidate.take_damage(26.0, offset.normalized() * 3.0)
+	_play_special_pose(slot)
+	var colors := [
+		Color(0.18, 0.95, 0.78), Color(1.0, 0.55, 0.16), Color(0.68, 0.42, 1.0),
+		Color(0.25, 0.68, 1.0), Color(0.3, 0.78, 1.0), Color(0.95, 0.18, 0.35),
+		Color(0.72, 1.0, 0.22), Color(0.95, 0.48, 0.22), Color(0.28, 0.72, 1.0)
+	]
+	var color: Color = colors[fighter_style]
+	match fighter_style:
+		0: # Vanguard: increasingly large kinetic impacts.
+			if slot == 0:
+				_damage_nearby(2.8, 24.0, 1.4)
+				_spawn_special_ring(color, 2.4)
+			elif slot == 1:
+				_damage_nearby(4.4, 36.0, 2.4)
+				_spawn_ground_spikes(color, 8, 2.8)
+			else:
+				_damage_nearby(6.2, 58.0, 4.0)
+				_spawn_ground_spikes(color, 14, 4.6)
+		1: # Striker: escalating power and aggressive combo bursts.
+			if slot == 0:
+				power_buff_timer = maxf(power_buff_timer, 3.5)
+				_spawn_fist_burst(color, 1.5)
+			elif slot == 1:
+				_forward_burst(3.8, 3, 22.0, color)
+				_spawn_fist_burst(color, 2.8)
+			else:
+				power_buff_timer = maxf(power_buff_timer, 7.0)
+				_forward_burst(5.0, 5, 34.0, color)
+				_spawn_fist_burst(color, 4.2)
+		2: # Phantom: phase displacement and shadow cuts.
+			if slot == 0:
+				_phase_blink(2.8, 0.55)
+				_forward_burst(2.8, 1, 26.0, color)
+			elif slot == 1:
+				_phase_blink(4.5, 0.9)
+				_forward_burst(4.8, 2, 32.0, color)
+				_spawn_slash_arc(color, 2.8)
+			else:
+				_phase_blink(6.2, 1.4)
+				_damage_nearby(4.8, 52.0, 2.6)
+				_spawn_slash_arc(color, 4.5)
+		3: # Sentinel: restoration and layered defensive fields.
+			if slot == 0:
+				_restore_health(14.0)
+				invulnerable_timer = maxf(invulnerable_timer, 0.55)
+				_spawn_shield_dome(color, 1.8)
+			elif slot == 1:
+				_restore_health(27.0)
+				invulnerable_timer = maxf(invulnerable_timer, 1.1)
+				_spawn_shield_dome(color, 2.8)
+			else:
+				_restore_health(42.0)
+				invulnerable_timer = maxf(invulnerable_timer, 2.0)
+				_spawn_shield_dome(color, 4.0)
+				_damage_nearby(3.8, 28.0, 1.8)
+		4: # Volt: single target, chain, then arena-wide lightning.
+			if slot == 0:
+				_lightning_strike(1, 30.0, 5.5, color)
+			elif slot == 1:
+				_lightning_strike(4, 27.0, 7.0, color)
+			else:
+				_lightning_strike(8, 48.0, 9.0, color)
+				_spawn_lightning_cage(color, 3.4)
+		5: # Reaper: focused drain, area siphon, mass harvest.
+			if slot == 0:
+				_drain_nearby(3.0, 18.0, 0.35, color)
+			elif slot == 1:
+				_drain_nearby(5.0, 28.0, 0.42, color)
+				_spawn_soul_tethers(color, 2.8)
+			else:
+				_drain_nearby(7.0, 46.0, 0.5, color)
+				_spawn_soul_tethers(color, 4.0)
+		6: # Velocity: burst movement and afterimage trails.
+			if slot == 0:
+				speed_boost_timer = maxf(speed_boost_timer, 2.5)
+				_dash_afterimages(color, 2)
+			elif slot == 1:
+				speed_boost_timer = maxf(speed_boost_timer, 4.5)
+				invulnerable_timer = maxf(invulnerable_timer, 0.6)
+				_dash_afterimages(color, 4)
+				_forward_burst(4.0, 2, 25.0, color)
+			else:
+				speed_boost_timer = maxf(speed_boost_timer, 7.0)
+				invulnerable_timer = maxf(invulnerable_timer, 1.0)
+				_dash_afterimages(color, 7)
+				_forward_burst(5.5, 4, 38.0, color)
+		7: # Titan: ground-shattering radial force.
+			if slot == 0:
+				_damage_nearby(3.0, 28.0, 2.0)
+				_spawn_ground_spikes(color, 6, 2.2)
+			elif slot == 1:
+				_damage_nearby(4.8, 43.0, 3.0)
+				_spawn_ground_spikes(color, 12, 3.5)
+				invulnerable_timer = maxf(invulnerable_timer, 0.5)
+			else:
+				_damage_nearby(7.0, 68.0, 4.8)
+				_spawn_ground_spikes(color, 18, 5.0)
+				invulnerable_timer = maxf(invulnerable_timer, 1.0)
+		8: # Tempest: pull enemies into a vortex then blast them outward.
+			if slot == 0:
+				_tempest_vortex(3.5, 20.0, color)
+			elif slot == 1:
+				_tempest_vortex(5.2, 36.0, color)
+			else:
+				_tempest_vortex(7.0, 56.0, color)
+				_spawn_wind_spiral(color, 4.2)
+
+func _play_special_pose(slot: int) -> void:
+	if not is_instance_valid(visual):
+		return
+	var duration := 0.18 if slot == 0 else (0.28 if slot == 1 else 0.42)
+	var original_scale := visual.scale
+	var target_scale := Vector3(1.18, 0.78, 1.18) if fighter_style in [0, 7] else Vector3(0.86, 1.18, 0.86)
+	var tween := create_tween()
+	tween.tween_property(visual, "scale", target_scale, duration * 0.45).set_trans(Tween.TRANS_BACK)
+	tween.tween_property(visual, "scale", original_scale, duration * 0.55).set_trans(Tween.TRANS_ELASTIC)
+	if right_arm:
+		var arm_tween := create_tween()
+		arm_tween.tween_property(right_arm, "rotation:x", -2.45 if slot == 2 else -1.7, duration * 0.45)
+		arm_tween.tween_property(right_arm, "rotation:x", 0.0, duration * 0.55)
+
+func _damage_nearby(radius: float, damage: float, force: float) -> void:
+	for target in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(target) and target is Node3D and target.has_method("take_damage"):
+			var away: Vector3 = target.global_position - global_position
+			away.y = 0.0
+			if away.length() <= radius:
+				target.take_damage(damage, away.normalized() * force if away.length_squared() > 0.01 else facing_direction * force)
+
+func _forward_burst(distance: float, hits: int, damage: float, color: Color) -> void:
+	var origin := global_position
+	for i in range(hits):
+		var point := origin + facing_direction * (1.2 + float(i) * distance / float(maxi(1, hits)))
+		_spawn_slash_arc(color, 1.1 + float(i) * 0.18)
+		for target in get_tree().get_nodes_in_group("enemies"):
+			if is_instance_valid(target) and target is Node3D and target.has_method("take_damage"):
+				var offset: Vector3 = target.global_position - point
+				offset.y = 0.0
+				if offset.length() <= 1.55:
+					target.take_damage(damage, facing_direction * 1.5)
+
+func _phase_blink(distance: float, immunity: float) -> void:
+	var direction := facing_direction.normalized()
+	var ghost := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = 0.32
+	mesh.height = 1.5
+	ghost.mesh = mesh
+	ghost.global_position = global_position + Vector3.UP * 0.8
+	ghost.material_override = _glow_material(Color(0.68, 0.42, 1.0, 0.48))
+	get_tree().current_scene.add_child(ghost)
+	var ghost_tween := create_tween()
+	ghost_tween.tween_property(ghost, "scale", Vector3(1.8, 0.2, 1.8), 0.28)
+	ghost_tween.tween_callback(ghost.queue_free)
+	global_position += direction * distance
+	global_position.x = clampf(global_position.x, -10.4, 10.4)
+	global_position.z = clampf(global_position.z, -10.4, 10.4)
+	invulnerable_timer = maxf(invulnerable_timer, immunity)
+	_spawn_slash_arc(Color(0.68, 0.42, 1.0), 2.2)
+
+func _restore_health(amount: float) -> void:
+	health = minf(max_health, health + amount)
+	health_changed.emit(health, max_health)
+
+func _drain_nearby(radius: float, damage: float, heal_ratio: float, color: Color) -> void:
+	var drained := 0.0
+	for target in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(target) and target is Node3D and target.has_method("take_damage") and target.global_position.distance_to(global_position) <= radius:
+			target.take_damage(damage, (target.global_position - global_position).normalized() * 1.0)
+			drained += damage
+	if drained > 0.0:
+		_restore_health(drained * heal_ratio)
+	_spawn_soul_tethers(color, 2.0)
+
+func _lightning_strike(max_targets: int, damage: float, radius: float, color: Color) -> void:
+	var targets: Array[Node3D] = []
+	for candidate in get_tree().get_nodes_in_group("enemies"):
+		if candidate is Node3D and is_instance_valid(candidate) and candidate.has_method("take_damage") and candidate.global_position.distance_to(global_position) <= radius:
+			targets.append(candidate)
+	targets.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
+	for i in range(mini(max_targets, targets.size())):
+		var target := targets[i]
+		target.take_damage(damage, (target.global_position - global_position).normalized() * 1.3)
+		_spawn_lightning_arc(target.global_position + Vector3.UP * 1.2, color)
+
+func _tempest_vortex(radius: float, damage: float, color: Color) -> void:
+	for target in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(target) and target is Node3D and target.has_method("take_damage"):
+			var offset: Vector3 = target.global_position - global_position
+			offset.y = 0.0
+			if offset.length() <= radius:
+				var pull := -offset.normalized()
+				target.take_damage(damage, pull * 2.4 + facing_direction * 0.7)
+	_spawn_wind_spiral(color, radius * 0.55)
+
+func _spawn_ground_spikes(color: Color, count: int, radius: float) -> void:
+	for i in range(count):
+		var angle := TAU * float(i) / float(count)
+		var shard := MeshInstance3D.new()
+		var mesh := PrismMesh.new()
+		mesh.size = Vector3(0.28, randf_range(0.65, 1.35), 0.32)
+		shard.mesh = mesh
+		shard.position = global_position + Vector3(cos(angle) * radius * 0.55, 0.12, sin(angle) * radius * 0.55)
+		shard.rotation.y = -angle
+		shard.material_override = _glow_material(color)
+		get_tree().current_scene.add_child(shard)
+		var tween := create_tween()
+		tween.tween_property(shard, "position:y", randf_range(0.5, 1.1), 0.16)
+		tween.tween_property(shard, "position:y", -0.1, 0.42)
+		tween.tween_callback(shard.queue_free)
+	_spawn_special_ring(color, radius)
+
+func _spawn_fist_burst(color: Color, size: float) -> void:
+	for side in [-1.0, 1.0]:
+		var orb := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.22 * size
+		mesh.height = 0.44 * size
+		orb.mesh = mesh
+		orb.position = global_position + Vector3(side * 0.48, 1.2, -0.35)
+		orb.material_override = _glow_material(color)
+		get_tree().current_scene.add_child(orb)
+		var tween := create_tween()
+		tween.tween_property(orb, "scale", Vector3.ONE * 2.2, 0.24)
+		tween.tween_callback(orb.queue_free)
+
+func _spawn_slash_arc(color: Color, size: float) -> void:
+	var slash := MeshInstance3D.new()
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 0.72
+	mesh.outer_radius = 0.9
+	mesh.rings = 32
+	mesh.ring_segments = 8
+	slash.mesh = mesh
+	slash.global_position = global_position + Vector3.UP * 1.0
+	slash.rotation.x = deg_to_rad(72.0)
+	slash.rotation.y = atan2(-facing_direction.x, -facing_direction.z)
+	slash.material_override = _glow_material(color)
+	get_tree().current_scene.add_child(slash)
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(slash, "scale", Vector3(size, size * 0.7, size), 0.28)
+	tween.tween_property(slash, "rotation:z", 1.2, 0.28)
+	tween.tween_callback(slash.queue_free).set_delay(0.3)
+
+func _spawn_shield_dome(color: Color, size: float) -> void:
+	var shield := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 1.1
+	mesh.height = 2.2
+	shield.mesh = mesh
+	shield.global_position = global_position + Vector3.UP * 1.0
+	shield.material_override = _glow_material(Color(color.r, color.g, color.b, 0.22))
+	shield.scale = Vector3.ONE * 0.4
+	get_tree().current_scene.add_child(shield)
+	var tween := create_tween()
+	tween.tween_property(shield, "scale", Vector3.ONE * size, 0.22)
+	tween.tween_property(shield, "scale", Vector3.ONE * 0.1, 0.65)
+	tween.tween_callback(shield.queue_free)
+
+func _spawn_lightning_cage(color: Color, size: float) -> void:
+	for i in range(8):
+		var angle := TAU * float(i) / 8.0
+		_spawn_lightning_arc(global_position + Vector3(cos(angle) * size, 1.2, sin(angle) * size), color)
+
+func _spawn_soul_tethers(color: Color, size: float) -> void:
+	for target in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(target) and target is Node3D and target.global_position.distance_to(global_position) <= size + 2.0:
+			_spawn_lightning_arc(target.global_position + Vector3.UP * 1.1, color)
+
+func _dash_afterimages(color: Color, count: int) -> void:
+	var direction := facing_direction.normalized()
+	for i in range(count):
+		var ghost := MeshInstance3D.new()
+		var mesh := CapsuleMesh.new()
+		mesh.radius = 0.32
+		mesh.height = 1.5
+		ghost.mesh = mesh
+		ghost.global_position = global_position - direction * (float(i) * 0.55) + Vector3.UP * 0.8
+		ghost.material_override = _glow_material(Color(color.r, color.g, color.b, 0.32))
+		get_tree().current_scene.add_child(ghost)
+		var tween := create_tween()
+		tween.tween_property(ghost, "scale", Vector3(1.3, 0.3, 1.3), 0.32)
+		tween.tween_callback(ghost.queue_free)
+
+func _spawn_wind_spiral(color: Color, size: float) -> void:
+	for i in range(3):
+		var ribbon := MeshInstance3D.new()
+		var mesh := TorusMesh.new()
+		mesh.inner_radius = 0.72
+		mesh.outer_radius = 0.82
+		mesh.rings = 32
+		mesh.ring_segments = 8
+		ribbon.mesh = mesh
+		ribbon.global_position = global_position + Vector3.UP * (0.45 + float(i) * 0.65)
+		ribbon.material_override = _glow_material(color)
+		ribbon.scale = Vector3.ONE * (0.5 + float(i) * 0.22)
+		get_tree().current_scene.add_child(ribbon)
+		var tween := create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(ribbon, "rotation:y", TAU, 0.65)
+		tween.tween_property(ribbon, "scale", Vector3.ONE * size, 0.65)
+		tween.tween_callback(ribbon.queue_free).set_delay(0.68)
+
+func _glow_material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.emission_enabled = true
+	material.emission = Color(color.r, color.g, color.b)
+	material.emission_energy_multiplier = 2.0
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if color.a < 1.0 else BaseMaterial3D.TRANSPARENCY_DISABLED
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return material
 
 func _spawn_lightning_arc(at: Vector3, color: Color) -> void:
 	var arc := MeshInstance3D.new()
