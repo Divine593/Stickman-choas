@@ -716,6 +716,13 @@ func _build_upgrade_overlay() -> void:
 	stack.add_child(close)
 	_refresh_upgrade_lab()
 
+
+func _upgrade_total(bucket: Dictionary) -> int:
+	var total := 0
+	for stat in UPGRADE_KEYS:
+		total += int(bucket.get(stat, 0))
+	return clampi(total, 0, 20)
+
 func _upgrade_bucket(is_ally: bool, identity: int) -> Dictionary:
 	var source: Dictionary = ally_upgrades if is_ally else fighter_upgrades
 	var bucket: Dictionary = source.get(str(identity), {})
@@ -790,6 +797,8 @@ func _apply_fighter_upgrade_delta(target: ChaosFighter, stat: String) -> void:
 			target.upgrade_move_speed_bonus += 0.35
 		"mastery":
 			target.special_power_multiplier += 0.08
+	var bucket := _upgrade_bucket(false, selected_fighter_style)
+	target.set_upgrade_rank(_upgrade_total(bucket))
 
 func _apply_ally_upgrades_live(target: Node3D, identity: int) -> void:
 	var bucket := _upgrade_bucket(true, identity)
@@ -797,6 +806,7 @@ func _apply_ally_upgrades_live(target: Node3D, identity: int) -> void:
 	target.set("upgrade_attack_bonus", float(bucket["power"]) * 2.5)
 	target.set("upgrade_speed_bonus", float(bucket["agility"]) * 0.25)
 	target.set("skill_cooldown_multiplier", 1.0 - float(bucket["mastery"]) * 0.06)
+	target.call("set_upgrade_rank", _upgrade_total(bucket))
 	var new_max: float = [100.0, 112.0, 190.0, 92.0][identity] + float(bucket["vitality"]) * 14.0
 	target.set("max_health", new_max)
 	target.set("health", minf(new_max, float(target.get("health")) + new_max - old_max))
@@ -825,6 +835,7 @@ func _apply_fighter_upgrades(target: ChaosFighter, identity: int) -> void:
 	target.health = target.max_health
 	target.upgrade_move_speed_bonus = float(bucket["agility"]) * 0.35
 	target.special_power_multiplier = 1.0 + float(bucket["mastery"]) * 0.08
+	target.set_upgrade_rank(_upgrade_total(bucket))
 
 func _apply_ally_upgrades(target: Node3D, identity: int) -> void:
 	var bucket := _upgrade_bucket(true, identity)
@@ -832,6 +843,7 @@ func _apply_ally_upgrades(target: Node3D, identity: int) -> void:
 	target.set("upgrade_health_bonus", float(bucket["vitality"]) * 14.0)
 	target.set("upgrade_speed_bonus", float(bucket["agility"]) * 0.25)
 	target.set("skill_cooldown_multiplier", 1.0 - float(bucket["mastery"]) * 0.06)
+	target.call("set_upgrade_rank", _upgrade_total(bucket))
 
 func _open_shop() -> void:
 	if not is_instance_valid(shop_overlay):
