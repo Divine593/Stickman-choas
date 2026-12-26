@@ -268,6 +268,8 @@ func _spawn_enemy(index: int, boss: bool = false) -> void:
 	enemy.is_boss = boss
 	enemy.name = "Boss_%02d" % wave_number if boss else "Enemy_%02d" % index
 	enemy.process_mode = Node.PROCESS_MODE_PAUSABLE
+	if not boss:
+		enemy.enemy_type = _enemy_archetype_for_wave(index)
 	var angle := TAU * float(index) / float(maxi(1, enemy_spawn_count)) + 0.4
 	enemy.position = Vector3(cos(angle) * (7.0 if boss else 6.0), 0.15, sin(angle) * (7.0 if boss else 6.0))
 	enemy.target = player
@@ -276,7 +278,7 @@ func _spawn_enemy(index: int, boss: bool = false) -> void:
 		enemy.attack_damage = 18.0 + float(wave_number / 5) * 1.5
 		enemy.move_speed = 2.9 + float(wave_number / 5) * 0.08
 		enemy.attack_reach = 2.0
-		var boss_names := ["IRON WARDEN", "VOLT TYRANT", "VOID REAPER"]
+		var boss_names := ["IRON WARDEN", "VOLT TYRANT", "VOID REAPER", "FROST COLOSSUS", "ASHEN OVERLORD", "STORM EMPRESS"]
 		enemy.boss_title = boss_names[(int(wave_number / 5) - 1) % boss_names.size()]
 	add_child(enemy)
 	var collision := CollisionShape3D.new()
@@ -814,8 +816,17 @@ func _on_enemy_defeated(is_boss: bool = false) -> void:
 	_prune_enemies()
 
 func _boss_title_for_wave(value: int) -> String:
-	var boss_names := ["IRON WARDEN", "VOLT TYRANT", "VOID REAPER"]
+	var boss_names := ["IRON WARDEN", "VOLT TYRANT", "VOID REAPER", "FROST COLOSSUS", "ASHEN OVERLORD", "STORM EMPRESS"]
 	return boss_names[(int(value / 5) - 1) % boss_names.size()]
+
+func _enemy_archetype_for_wave(index: int) -> int:
+	# Introduce enemy roles gradually, then mix the full roster.
+	var unlock_level := int((wave_number - 1) / 2)
+	var available_types := mini(5, 1 + unlock_level)
+	if wave_number <= 2:
+		return 0
+	var pattern := (index * 2 + wave_number + int(index / 2)) % available_types
+	return pattern
 
 func _update_scoreboard() -> void:
 	if is_instance_valid(coin_label):
