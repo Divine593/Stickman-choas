@@ -8,8 +8,8 @@ var player: ChaosFighter
 var enemies: Array[ChaosEnemy] = []
 var allies: Array[Node3D] = []
 var owned_allies: Array[int] = []
-const ALLY_COSTS := [150, 220]
-const MAX_ACTIVE_ALLIES := 2
+const ALLY_COSTS := [150, 220, 280, 320]
+const MAX_ACTIVE_ALLIES := 4
 var hud: CanvasLayer
 var player_health_bar: ProgressBar
 var enemy_health_bar: ProgressBar
@@ -422,18 +422,16 @@ func _build_title_screen() -> void:
 
 	fighter_choice_buttons.clear()
 	var names := [
-		"VANGUARD  •  SHOCKWAVE",
-		"STRIKER  •  OVERDRIVE",
-		"PHANTOM  •  PHASE STEP",
-		"SENTINEL  •  BARRIER",
-		"VOLT  •  CHAIN LIGHTNING",
-		"REAPER  •  LIFE DRAIN",
-		"VELOCITY  •  SPEED BURST"
+		"VANGUARD  •  SHOCKWAVE", "STRIKER  •  OVERDRIVE",
+		"PHANTOM  •  PHASE STEP", "SENTINEL  •  BARRIER",
+		"VOLT  •  CHAIN LIGHTNING", "REAPER  •  LIFE DRAIN",
+		"VELOCITY  •  SPEED BURST", "TITAN  •  EARTHBREAKER",
+		"TEMPEST  •  CYCLONE"
 	]
 	var colors := [
 		Color(0.18, 0.88, 0.72), Color(1.0, 0.62, 0.2), Color(0.68, 0.42, 1.0),
 		Color(0.25, 0.68, 1.0), Color(0.3, 0.78, 1.0), Color(0.95, 0.18, 0.35),
-		Color(0.72, 1.0, 0.22)
+		Color(0.72, 1.0, 0.22), Color(0.95, 0.48, 0.22), Color(0.28, 0.72, 1.0)
 	]
 	for i in range(names.size()):
 		var choice := _menu_button(names[i], colors[i])
@@ -449,13 +447,13 @@ func _build_title_screen() -> void:
 	_select_fighter(selected_fighter_style)
 
 func _select_fighter(style_index: int) -> void:
-	selected_fighter_style = clampi(style_index, 0, 6)
+	selected_fighter_style = clampi(style_index, 0, 8)
 	for i in range(fighter_choice_buttons.size()):
 		var button := fighter_choice_buttons[i]
 		var base_text: String = [
 			"VANGUARD  •  SHOCKWAVE", "STRIKER  •  OVERDRIVE", "PHANTOM  •  PHASE STEP",
 			"SENTINEL  •  BARRIER", "VOLT  •  CHAIN LIGHTNING", "REAPER  •  LIFE DRAIN",
-			"VELOCITY  •  SPEED BURST"
+			"VELOCITY  •  SPEED BURST", "TITAN  •  EARTHBREAKER", "TEMPEST  •  CYCLONE"
 		][i]
 		button.text = ("✓  " if i == selected_fighter_style else "     ") + base_text
 
@@ -516,8 +514,8 @@ func _build_shop_overlay() -> void:
 	panel.anchor_bottom = 0.5
 	panel.offset_left = -175
 	panel.offset_right = 175
-	panel.offset_top = -230
-	panel.offset_bottom = 230
+	panel.offset_top = -295
+	panel.offset_bottom = 295
 	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.025, 0.045, 0.075, 0.99), Color(0.95, 0.48, 0.22, 0.95)))
 	shop_overlay.add_child(panel)
 
@@ -546,6 +544,12 @@ func _build_shop_overlay() -> void:
 	var recruit_two := _menu_button("RECRUIT MEDIC  •  220 COINS", Color(0.2, 0.68, 1.0))
 	recruit_two.pressed.connect(_buy_ally.bind(1))
 	stack.add_child(recruit_two)
+	var recruit_three := _menu_button("RECRUIT GUARDIAN  •  280 COINS", Color(0.3, 0.82, 0.58))
+	recruit_three.pressed.connect(_buy_ally.bind(2))
+	stack.add_child(recruit_three)
+	var recruit_four := _menu_button("RECRUIT RANGER  •  320 COINS", Color(0.72, 0.48, 1.0))
+	recruit_four.pressed.connect(_buy_ally.bind(3))
+	stack.add_child(recruit_four)
 	var watch_ad := _menu_button("WATCH AD  •  +50 COINS", Color(0.2, 0.68, 1.0))
 	watch_ad.pressed.connect(_watch_ad_for_coins)
 	stack.add_child(watch_ad)
@@ -625,7 +629,7 @@ func _spawn_ally(ally_type: int) -> void:
 	if not is_instance_valid(player) or allies.size() >= MAX_ACTIVE_ALLIES:
 		return
 	var ally: Node3D = AllyScript.new()
-	ally.name = "BladeAlly" if ally_type == 0 else "MedicAlly"
+	ally.name = ["BladeAlly", "MedicAlly", "GuardianAlly", "RangerAlly"][ally_type]
 	ally.set("ally_type", ally_type)
 	ally.set("leader", player)
 	ally.position = player.position + Vector3(-1.4 if allies.size() == 0 else 1.4, 0.15, 1.2)
@@ -865,7 +869,7 @@ func _load_profile() -> void:
 	owned_allies.clear()
 	for ally_type in profile.get_value("progress", "owned_allies", []):
 		var ally_id := int(ally_type)
-		if ally_id >= 0 and ally_id <= 1 and not owned_allies.has(ally_id):
+		if ally_id >= 0 and ally_id <= 3 and not owned_allies.has(ally_id):
 			owned_allies.append(ally_id)
 
 func _save_profile() -> void:
