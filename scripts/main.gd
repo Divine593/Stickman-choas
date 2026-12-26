@@ -8,6 +8,7 @@ var enemies: Array[ChaosEnemy] = []
 var hud: CanvasLayer
 var player_health_bar: ProgressBar
 var enemy_health_bar: ProgressBar
+var opposition_title: Label
 var status_label: Label
 var round_over := false
 var round_started := false
@@ -248,21 +249,29 @@ func _spawn_player() -> void:
 	collision.shape = capsule
 	player.add_child(collision)
 
-func _spawn_enemy(index: int) -> void:
+func _spawn_enemy(index: int, boss: bool = false) -> void:
 	var enemy := EnemyScript.new() as ChaosEnemy
-	enemy.name = "Enemy_%02d" % index
+	enemy.is_boss = boss
+	enemy.name = "Boss_%02d" % wave_number if boss else "Enemy_%02d" % index
 	enemy.process_mode = Node.PROCESS_MODE_PAUSABLE
-	var angle := TAU * float(index) / float(enemy_spawn_count) + 0.4
-	enemy.position = Vector3(cos(angle) * 6.0, 0.15, sin(angle) * 6.0)
+	var angle := TAU * float(index) / float(maxi(1, enemy_spawn_count)) + 0.4
+	enemy.position = Vector3(cos(angle) * (7.0 if boss else 6.0), 0.15, sin(angle) * (7.0 if boss else 6.0))
 	enemy.target = player
+	if boss:
+		enemy.max_health = 650.0 + float(wave_number / 5) * 90.0
+		enemy.attack_damage = 18.0 + float(wave_number / 5) * 1.5
+		enemy.move_speed = 2.9 + float(wave_number / 5) * 0.08
+		enemy.attack_reach = 2.0
+		var boss_names := ["IRON WARDEN", "VOLT TYRANT", "VOID REAPER"]
+		enemy.boss_title = boss_names[(int(wave_number / 5) - 1) % boss_names.size()]
 	add_child(enemy)
 	var collision := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.36
-	capsule.height = 1.9
+	capsule.radius = 0.62 if boss else 0.36
+	capsule.height = 2.85 if boss else 1.9
 	collision.shape = capsule
 	enemy.add_child(collision)
-	enemy.defeated.connect(_on_enemy_defeated)
+	enemy.defeated.connect(_on_enemy_defeated.bind(boss))
 	enemies.append(enemy)
 
 func _start_round() -> void:
@@ -274,9 +283,17 @@ func _start_round() -> void:
 	if enemy_health_bar:
 		enemy_health_bar.value = 100.0
 	_update_scoreboard()
-	for i in range(enemy_spawn_count):
-		_spawn_enemy(i)
-	_update_status("ELIMINATE ALL OPPONENTS")
+	var boss_wave := wave_number % 5 == 0
+	if boss_wave:
+		for i in range(enemy_spawn_count):
+			_spawn_enemy(i, i == 0)
+		opposition_title.text = "BOSS • " + _boss_title_for_wave(wave_number)
+		_update_status("BOSS APPROACHING • SURVIVE THE SLAM")
+	else:
+		for i in range(enemy_spawn_count):
+			_spawn_enemy(i)
+		opposition_title.text = "OPPOSITION"
+		_update_status("ELIMINATE ALL OPPONENTS")
 
 func _prune_enemies() -> void:
 	var alive: Array[ChaosEnemy] = []
@@ -285,10 +302,12 @@ func _prune_enemies() -> void:
 			alive.append(enemy)
 	enemies = alive
 	if enemy_health_bar:
-		var total := 0.0
+			var total := 0.0
+		var maximum := 0.0
 		for enemy in enemies:
 			total += enemy.health
-		enemy_health_bar.value = total / maxf(1.0, float(enemy_spawn_count) * 70.0) * 100.0
+			maximum += enemy.max_health
+		enemy_health_bar.value = total / maxf(1.0, maximum) * 100.0
 
 func _build_hud() -> void:
 	hud = CanvasLayer.new()
@@ -310,8 +329,8 @@ func _build_hud() -> void:
 	stats.add_child(player_title)
 	player_health_bar = _make_bar(Color(0.18, 0.88, 0.72))
 	stats.add_child(player_health_bar)
-	var enemy_title := _label("OPPOSITION", 12, Color(0.9, 0.66, 0.62))
-	stats.add_child(enemy_title)
+	opposition_title = _label("OPPOSITION", 12, Color(0.9, 0.66, 0.62))
+	stats.add_child(opposition_title)
 	enemy_health_bar = _make_bar(Color(0.95, 0.28, 0.22))
 	stats.add_child(enemy_health_bar)
 	player_health_bar.value = 100.0
@@ -711,13 +730,19 @@ func _on_player_health_changed(current: float, maximum: float) -> void:
 func _on_player_defeated() -> void:
 	_finish_round(false)
 
-func _on_enemy_defeated() -> void:
+func _on_enemy_defeated(is_boss: bool = false) -> void:
 	defeated_count += 1
-	total_score += 100
-	total_coins += 10
+	total_score += 350 if is_boss else 100
+	total_coins += 50 if is_boss else 10
+	if is_boss:
+		_update_status("BOSS DEFEATED • +350 SCORE • +50 COINS")
 	_save_profile()
 	_update_scoreboard()
 	_prune_enemies()
+
+func _boss_title_for_wave(value: int) -> String:
+	var boss_names := ["IRON WARDEN", "VOLT TYRANT", "VOID REAPER"]
+	return boss_names[(int(value / 5) - 1) % boss_names.size()]
 
 func _update_scoreboard() -> void:
 	if is_instance_valid(coin_label):
