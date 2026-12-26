@@ -59,6 +59,20 @@ var title_overlay: ColorRect
 var fighter_choice_buttons: Array[Button] = []
 var selected_fighter_style := 0
 var total_enemy_max_health := 0.0
+var upgrade_overlay: ColorRect
+var upgrade_target_is_ally := false
+var upgrade_ally_selection := 0
+var upgrade_summary_label: Label
+var upgrade_target_label: Label
+var upgrade_buttons: Array[Button] = []
+var fighter_upgrades: Dictionary = {}
+var ally_upgrades: Dictionary = {}
+const UPGRADE_KEYS := ["power", "vitality", "agility", "mastery"]
+const UPGRADE_NAMES := ["COMBAT POWER", "VITALITY", "AGILITY", "SKILL MASTERY"]
+const UPGRADE_MAX_LEVEL := 5
+const UPGRADE_BASE_COST := 60
+const FIGHTER_NAMES := ["VANGUARD", "STRIKER", "PHANTOM", "SENTINEL", "VOLT", "REAPER", "VELOCITY", "TITAN", "TEMPEST"]
+const ALLY_NAMES := ["BLADE ALLY", "MEDIC ALLY", "GUARDIAN ALLY", "RANGER ALLY"]
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
