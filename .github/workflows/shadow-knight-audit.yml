@@ -1,0 +1,71 @@
+name: Shadow Knight Frame Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'redesign/side-scrolling-vertical-slice' ]
+    paths:
+      - "assets/shadow_knight/**"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect frame alpha, bounds and create contact sheet
+        run: |
+          python -m pip install --quiet pillow
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+          import json
+          root = Path("assets/shadow_knight")
+          names = ["idle", "run", "jump", "attack"]
+          report = ["# Shadow Knight frame audit", "", "Alpha categories: fully transparent (A=0), antialiased (0<A<255), opaque (A=255). Bounds are the bounding box of all pixels with A>8.", ""]
+          cell_w = cell_h = 256
+          pad, label_h = 12, 24
+          sheet = Image.new("RGB", (6*(cell_w+pad)+pad, 4*(cell_h+label_h+pad)+pad), "#202838")
+          draw = ImageDraw.Draw(sheet)
+          for row, anim in enumerate(names):
+              for col in range(6):
+                  p = root / f"{anim}_{col+1:02d}.png"
+                  if not p.exists():
+                      raise SystemExit(f"Missing frame: {p}")
+                  im = Image.open(p).convert("RGBA")
+                  if im.size != (256,256):
+                      raise SystemExit(f"Unexpected dimensions: {p} {im.size}")
+                  alpha = im.getchannel("A")
+                  hist = alpha.histogram()
+                  opaque = hist[255]
+                  clear = hist[0]
+                  partial = sum(hist[1:255])
+                  bounds = alpha.point(lambda x: 255 if x > 8 else 0).getbbox()
+                  report.append(f"- {p.name}: clear={clear}, partial={partial}, opaque={opaque}, visible_bounds={bounds}")
+                  x = pad + col*(cell_w+pad)
+                  y = pad + row*(cell_h+label_h+pad)
+                  # Checkerboard behind the original alpha image.
+                  bg = Image.new("RGBA", im.size, "#303b4d")
+                  checker = ImageDraw.Draw(bg)
+                  for yy in range(0,256,32):
+                      for xx in range(0,256,32):
+                          if (xx//32 + yy//32) % 2 == 0:
+                              checker.rectangle((xx,yy,xx+31,yy+31), fill="#465367")
+                  bg.alpha_composite(im)
+                  sheet.paste(bg.convert("RGB"), (x,y))
+                  draw.text((x+4,y+cell_h+4), f"{anim.upper()} {col+1:02d}", fill="white")
+          Path("assets/shadow_knight/FRAME_AUDIT.md").write_text("\n".join(report)+"\n")
+          sheet.save("shadow-knight-contact-sheet.png")
+          print("\n".join(report))
+          PY
+      - name: Upload visual audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadow-knight-frame-audit
+          path: |
+            shadow-knight-contact-sheet.png
+            assets/shadow_knight/FRAME_AUDIT.md
+          if-no-files-found: error
+          retention-days: 14
