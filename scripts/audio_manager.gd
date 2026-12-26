@@ -31,6 +31,7 @@ const SOUND_FILES := {
 var streams: Dictionary = {}
 var players: Array[AudioStreamPlayer] = []
 var next_player := 0
+var music_player: AudioStreamPlayer
 
 func _ready() -> void:
 	add_to_group("sound_manager")
@@ -45,6 +46,22 @@ func _ready() -> void:
 		player.volume_db = -8.0
 		add_child(player)
 		players.append(player)
+
+	# Retribution is downloaded from its licensed Pixabay page during Android builds.
+	# It is embedded as background music, never exposed as a standalone game download.
+	var music_path := "res://assets/music/retribution.mp3"
+	if ResourceLoader.exists(music_path):
+		var music_stream := load(music_path)
+		if music_stream is AudioStreamMP3:
+			music_stream.loop = true
+			music_player = AudioStreamPlayer.new()
+			music_player.name = "BackgroundMusic"
+			music_player.bus = "Master"
+			music_player.volume_db = -17.0
+			music_player.stream = music_stream
+			music_player.process_mode = Node.PROCESS_MODE_ALWAYS
+			add_child(music_player)
+			music_player.play()
 
 func play_sfx(key: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
 	if not streams.has(key) or players.is_empty():
