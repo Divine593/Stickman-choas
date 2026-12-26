@@ -33,6 +33,12 @@ const BOSSES := [
  {"id":"blood_duchess","name":"Blood Duchess","hp":980,"damage":32,"arena":"Crimson Ballroom","phases":["Blood lance","Sanguine clones","Crimson eclipse"]},
  {"id":"clockwork_behemoth","name":"Clockwork Behemoth","hp":1450,"damage":28,"arena":"Gearheart Foundry","phases":["Siege cannons","Gearstorm","Core meltdown"]},
  {"id":"abyssal_dragon","name":"Abyssal Dragon","hp":1800,"damage":36,"arena":"The Rift Throne","phases":["Void breath","Wing tempest","Worldbreaker"]}
+
+ {"id":"bone_matriarch","name":"Bone Matriarch","hp":1320,"damage":33,"arena":"Catacomb Throne","phases":["Bone spear volleys","Raise the Fallen","Graveyard collapse"]},
+ {"id":"sand_devourer","name":"Sand Devourer","hp":1380,"damage":31,"arena":"Buried Sun","phases":["Quicksand pull","Burrow eruption","Dune cyclone"]},
+ {"id":"infernal_general","name":"Infernal General","hp":1520,"damage":35,"arena":"Obsidian Warfront","phases":["Hellblade assault","Commanding inferno","Siegebreaker"]},
+ {"id":"mirror_revenant","name":"Mirror Revenant","hp":1480,"damage":37,"arena":"Hall of Reflections","phases":["Mirror doubles","Counterfeit assault","Shattered reality"]},
+ {"id":"chaos_emperor","name":"Chaos Emperor","hp":2400,"damage":42,"arena":"Throne Beyond Time","phases":["Crown of Ruin","World distortion","Final Annihilation"]}
 ]
 static func fighter_by_id(id: String) -> Dictionary:
  for entry in FIGHTERS:
