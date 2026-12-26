@@ -29,6 +29,10 @@ var hit_flash_timer := 0.0
 var swing_timer := 0.0
 var defeated_state := false
 var mobile_dash_requested := false
+var mobile_special_requested := false
+var special_cooldown := 0.0
+var power_buff_timer := 0.0
+var special_flash_timer := 0.0
 @export_range(0, 2) var fighter_style := 0
 var dash_timer := 0.0
 var dash_cooldown := 0.0
@@ -56,6 +60,9 @@ func _physics_process(delta: float) -> void:
 
 	attack_timer = maxf(0.0, attack_timer - delta)
 	dash_cooldown = maxf(0.0, dash_cooldown - delta)
+	special_cooldown = maxf(0.0, special_cooldown - delta)
+	power_buff_timer = maxf(0.0, power_buff_timer - delta)
+	special_flash_timer = maxf(0.0, special_flash_timer - delta)
 	invulnerable_timer = maxf(0.0, invulnerable_timer - delta)
 	hit_flash_timer = maxf(0.0, hit_flash_timer - delta)
 	swing_timer = maxf(0.0, swing_timer - delta)
@@ -91,6 +98,9 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("attack") or mobile_attack_requested:
 		perform_attack()
 		mobile_attack_requested = false
+	if Input.is_action_just_pressed("special") or mobile_special_requested:
+		activate_special()
+		mobile_special_requested = false
 
 	move_and_slide()
 	_update_character_motion(input_vector.length(), delta)
@@ -125,6 +135,70 @@ func request_attack() -> void:
 
 func request_dash() -> void:
 	mobile_dash_requested = true
+
+func request_special() -> void:
+	mobile_special_requested = true
+
+func activate_special() -> void:
+	if special_cooldown > 0.0 or defeated_state or health <= 0.0:
+		return
+	special_cooldown = 8.0
+	special_flash_timer = 0.42
+	if fighter_style == 0:
+		# Vanguard: a close-range shockwave that clears space around the fighter.
+		_spawn_special_ring(Color(0.18, 0.95, 0.78), 3.5)
+		var sphere := SphereShape3D.new()
+		sphere.radius = 3.25
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = sphere
+		query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * 1.0)
+		query.exclude = [get_rid()]
+		query.collision_mask = 1
+		for hit in get_world_3d().direct_space_state.intersect_shape(query, 16):
+			var target: Object = hit.get("collider")
+			if target != null and target.has_method("take_damage"):
+				var away: Vector3 = target.global_position - global_position
+				away.y = 0.0
+				if away.length_squared() > 0.01:
+					target.take_damage(18.0, away.normalized() * 1.8)
+	elif fighter_style == 1:
+		# Striker: temporary damage surge for a short aggressive window.
+		power_buff_timer = 4.5
+		_spawn_special_ring(Color(1.0, 0.55, 0.16), 2.2)
+	else:
+		# Phantom: phase-step forward and gain a longer invulnerability window.
+		var blink_direction := facing_direction.normalized()
+		var destination := global_position + blink_direction * 3.8
+		destination.x = clampf(destination.x, -10.4, 10.4)
+		destination.z = clampf(destination.z, -10.4, 10.4)
+		global_position = destination
+		velocity = blink_direction * 5.0
+		invulnerable_timer = maxf(invulnerable_timer, 0.95)
+		_spawn_special_ring(Color(0.68, 0.42, 1.0), 2.8)
+
+func _spawn_special_ring(color: Color, expansion: float) -> void:
+	var ring := MeshInstance3D.new()
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 0.78
+	mesh.outer_radius = 0.9
+	mesh.rings = 32
+	mesh.ring_segments = 8
+	ring.mesh = mesh
+	ring.position = global_position + Vector3.UP * 0.12
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = 1.4
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = material
+	get_tree().current_scene.add_child(ring)
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(ring, "scale", Vector3.ONE * expansion, 0.38).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(material, "albedo_color:a", 0.0, 0.38)
+	tween.chain().tween_callback(ring.queue_free)
 
 func _start_dash(direction: Vector3) -> void:
 	if dash_cooldown > 0.0 or defeated_state:
@@ -169,7 +243,8 @@ func perform_attack() -> void:
 		direction.y = 0.0
 		if direction.length_squared() > 0.001 and direction.normalized().dot(facing_direction) < -0.05:
 			continue
-		target.take_damage(attack_damage, facing_direction)
+		var damage := attack_damage * (1.8 if power_buff_timer > 0.0 else 1.0)
+		target.take_damage(damage, facing_direction)
 
 func _face_nearest_opponent() -> void:
 	var nearest: Node3D = null
