@@ -73,6 +73,8 @@ jobs:
         run: bash scripts/setup_audio_assets.sh
 
       - name: Download licensed Retribution background music
+        id: retribution_music
+        continue-on-error: true
         run: bash scripts/setup_music.sh
 
       - name: Import project and reject script errors
