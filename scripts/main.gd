@@ -797,7 +797,7 @@ func _apply_ally_upgrades_live(target: Node3D, identity: int) -> void:
 	target.set("upgrade_attack_bonus", float(bucket["power"]) * 2.5)
 	target.set("upgrade_speed_bonus", float(bucket["agility"]) * 0.25)
 	target.set("skill_cooldown_multiplier", 1.0 - float(bucket["mastery"]) * 0.06)
-	var new_max := [100.0, 112.0, 190.0, 92.0][identity] + float(bucket["vitality"]) * 14.0
+	var new_max: float = [100.0, 112.0, 190.0, 92.0][identity] + float(bucket["vitality"]) * 14.0
 	target.set("max_health", new_max)
 	target.set("health", minf(new_max, float(target.get("health")) + new_max - old_max))
 	target.set("move_speed", [5.8, 5.0, 4.5, 5.5][identity] + float(bucket["agility"]) * 0.25)
