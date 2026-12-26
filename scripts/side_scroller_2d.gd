@@ -249,7 +249,7 @@ func _draw() -> void:
 	var size := get_viewport_rect().size
 	_draw_background(size)
 	_draw_stage(size)
-	_draw_health_bar(Vector2(64, 44), 470.0, player_hp, Color("#35d6c4"), "VANGUARD")
+	_draw_health_bar(Vector2(64, 44), 470.0, player_hp, Color("#35d6c4"), "SHADOW KNIGHT")
 	_draw_health_bar(Vector2(size.x - 534, 44), 470.0, enemy_hp, Color("#ff765f"), "RAIDER")
 	draw_circle(Vector2(player_x, FLOOR_Y + 2), 39.0, Color(0.02, 0.04, 0.08, 0.40))
 	_draw_fighter(Vector2(enemy_x, enemy_y), enemy_facing, false)
