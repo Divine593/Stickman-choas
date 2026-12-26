@@ -31,6 +31,8 @@ jobs:
           test -f scripts/main.gd
           test -f scripts/fighter.gd
           test -f scripts/enemy.gd
+          test -f scripts/monetization_manager.gd
+          test -f scenes/admob_config.tscn
           test -f addons/AdmobPlugin/plugin.cfg
           test -f addons/AdmobPlugin/bin/debug/AdmobPlugin-debug.aar
           test -f addons/AdmobPlugin/bin/release/AdmobPlugin-release.aar
