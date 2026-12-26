@@ -11,18 +11,26 @@ var heal_timer: float = 0.0
 var visual: Node3D
 var body_mesh: MeshInstance3D
 var facing_target: Vector3 = Vector3.FORWARD
+var downed := false
+var health_fill: MeshInstance3D
+var health_back: MeshInstance3D
+var hit_flash_timer := 0.0
 
 func _ready() -> void:
-	_build_visual()
-
-func _physics_process(delta: float) -> void:
-	if not is_instance_valid(leader):
-		return
-	attack_timer = maxf(0.0, attack_timer - delta)
+	add_to_group("allies")
 	if ally_type == 2:
 		max_health = 160.0
 	elif ally_type == 3:
 		max_health = 85.0
+	health = max_health
+	_build_visual()
+	_build_health_bar()
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(leader) or downed:
+		return
+	hit_flash_timer = maxf(0.0, hit_flash_timer - delta)
+	attack_timer = maxf(0.0, attack_timer - delta)
 	heal_timer = maxf(0.0, heal_timer - delta)
 	var enemies := get_tree().get_nodes_in_group("enemies")
 	var target: Node3D = null
@@ -36,8 +44,6 @@ func _physics_process(delta: float) -> void:
 		if distance < nearest:
 			nearest = distance
 			target = candidate
-	if ally_type == 1 and heal_timer <= 0.0 and leader.has_method("take_damage") == false:
-		pass
 	if ally_type == 1 and heal_timer <= 0.0 and leader.get("health") != null:
 		var current_health: float = float(leader.get("health"))
 		var maximum_health: float = float(leader.get("max_health"))
@@ -75,9 +81,55 @@ func _physics_process(delta: float) -> void:
 	if visual:
 		visual.rotation.y = atan2(-facing_target.x, -facing_target.z)
 		visual.scale = visual.scale.lerp(Vector3.ONE, delta * 8.0)
+	if health_fill:
+		health_fill.scale.x = maxf(0.015, health / max_health)
+		health_fill.position.x = -0.48 * (1.0 - health / max_health)
+	if body_mesh:
+		body_mesh.scale = body_mesh.scale.lerp(Vector3(1.08, 0.94, 1.08) if hit_flash_timer > 0.0 else Vector3.ONE, delta * 14.0)
 	if not is_on_floor():
 		velocity.y -= 24.0 * delta
 	move_and_slide()
+
+func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
+	if downed or health <= 0.0:
+		return
+	health = maxf(0.0, health - amount)
+	hit_flash_timer = 0.18
+	velocity += knockback * 2.0
+	if health_fill:
+		health_fill.scale.x = maxf(0.015, health / max_health)
+		health_fill.position.x = -0.48 * (1.0 - health / max_health)
+	if health <= 0.0:
+		downed = true
+		velocity = Vector3.ZERO
+		if visual:
+			visual.rotation.z = deg_to_rad(78.0)
+			visual.position.y = -0.35
+
+func _build_health_bar() -> void:
+	var bar_root := Node3D.new()
+	bar_root.name = "AllyHealthBar"
+	bar_root.position = Vector3(0.0, 2.35, 0.0)
+	add_child(bar_root)
+	var back_mesh := BoxMesh.new()
+	back_mesh.size = Vector3(1.0, 0.09, 0.045)
+	health_back = MeshInstance3D.new()
+	health_back.mesh = back_mesh
+	var back_material := StandardMaterial3D.new()
+	back_material.albedo_color = Color(0.025, 0.035, 0.05, 0.9)
+	back_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	health_back.material_override = back_material
+	bar_root.add_child(health_back)
+	var fill_mesh := BoxMesh.new()
+	fill_mesh.size = Vector3(0.96, 0.055, 0.055)
+	health_fill = MeshInstance3D.new()
+	health_fill.mesh = fill_mesh
+	health_fill.position.z = -0.035
+	var fill_material := StandardMaterial3D.new()
+	fill_material.albedo_color = Color(0.25, 0.92, 0.48)
+	fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	health_fill.material_override = fill_material
+	bar_root.add_child(health_fill)
 
 func ally_damage() -> float:
 	return [17.0, 9.0, 15.0, 14.0][ally_type]
