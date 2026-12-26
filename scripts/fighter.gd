@@ -147,6 +147,7 @@ func activate_special() -> void:
 		return
 	special_cooldown = 8.0
 	special_flash_timer = 0.42
+	_play_combat_sound("special")
 	if fighter_style == 0:
 		# Vanguard: a close-range shockwave that clears space around the fighter.
 		_spawn_special_ring(Color(0.18, 0.95, 0.78), 3.5)
@@ -286,6 +287,7 @@ func _start_dash(direction: Vector3) -> void:
 	visual.rotation.y = atan2(-facing_direction.x, -facing_direction.z)
 	dash_timer = DASH_DURATION
 	dash_cooldown = DASH_COOLDOWN
+	_play_combat_sound("dash")
 	invulnerable_timer = maxf(invulnerable_timer, DASH_DURATION + 0.08)
 	swing_timer = 0.0
 
@@ -294,6 +296,7 @@ func perform_attack() -> void:
 		return
 	attack_timer = attack_cooldown
 	swing_timer = 0.2
+	_play_combat_sound("punch", -2.0, randf_range(0.94, 1.06))
 	_face_nearest_opponent()
 
 	var sphere := SphereShape3D.new()
@@ -344,6 +347,7 @@ func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
 	if invulnerable_timer > 0.0 or health <= 0.0 or defeated_state:
 		return
 	health = maxf(0.0, health - amount)
+	_play_combat_sound("hit", -1.0, randf_range(0.96, 1.04))
 	invulnerable_timer = 0.32
 	hit_flash_timer = 0.16
 	velocity += knockback * 3.0
@@ -503,3 +507,8 @@ func _add_sphere(parent: Node3D, radius: float, material: Material, at: Vector3)
 	instance.material_override = material
 	instance.position = at
 	parent.add_child(instance)
+
+func _play_combat_sound(key: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	var manager := get_tree().get_first_node_in_group("sound_manager")
+	if manager and manager.has_method("play_sfx"):
+		manager.play_sfx(key, volume_db, pitch)
