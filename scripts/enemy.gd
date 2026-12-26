@@ -15,6 +15,7 @@ var is_boss := false
 var boss_title := "IRON WARDEN"
 var boss_phase_two := false
 var boss_telegraph: MeshInstance3D
+var boss_nameplate: Label3D
 var health := 70.0
 var target: Node3D
 var gravity := 24.0
@@ -43,6 +44,8 @@ func _physics_process(delta: float) -> void:
 		move_speed *= 1.32
 		attack_damage *= 1.3
 		attack_windup = 0.46
+		if is_instance_valid(boss_nameplate):
+			boss_nameplate.text = "ENRAGED • " + boss_title
 		_spawn_boss_phase_burst()
 
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
@@ -199,6 +202,15 @@ func _build_visual() -> void:
 	if is_boss:
 		_add_boss_armor(trim, dark)
 		visual.scale = Vector3.ONE * 1.55
+		boss_nameplate = Label3D.new()
+		boss_nameplate.text = boss_title
+		boss_nameplate.font_size = 48
+		boss_nameplate.outline_size = 10
+		boss_nameplate.modulate = trim_color
+		boss_nameplate.position = Vector3(0.0, 3.15, 0.0)
+		boss_nameplate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		boss_nameplate.no_depth_test = true
+		visual.add_child(boss_nameplate)
 
 func _add_boss_armor(trim: Material, dark: Material) -> void:
 	for side in [-1.0, 1.0]:
