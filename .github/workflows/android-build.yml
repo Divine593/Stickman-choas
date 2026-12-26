@@ -12,6 +12,10 @@ on:
       - "docs/**"
       - ".github/workflows/android-build.yml"
 
+concurrency:
+  group: stickman-chaos-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-android:
     name: Export Android ARM64 debug APK
