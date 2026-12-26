@@ -372,12 +372,14 @@ func _build_touch_controls() -> void:
 	var jump := _make_touch_button("JUMP", Vector2(-182, -104), Vector2(104, 72), Vector2(1, 1))
 	var attack := _make_touch_button("HIT", Vector2(-70, -104), Vector2(104, 72), Vector2(1, 1))
 	var dodge := _make_touch_button("DODGE", Vector2(-126, -24), Vector2(104, 62), Vector2(1, 1))
+	var special := _make_touch_button("SPECIAL", Vector2(-238, -24), Vector2(104, 62), Vector2(1, 1))
 	pause_button = _make_touch_button("Ⅱ", Vector2(-74, 112), Vector2(52, 48), Vector2(1, 0))
 	pause_button.add_theme_font_size_override("font_size", 22)
 	pause_button.pressed.connect(_toggle_pause)
 	jump.button_down.connect(func(): player.request_jump())
 	attack.button_down.connect(func(): player.request_attack())
 	dodge.button_down.connect(func(): player.request_dash())
+	special.button_down.connect(func(): player.request_special())
 
 func _build_pause_overlay() -> void:
 	pause_overlay = ColorRect.new()
