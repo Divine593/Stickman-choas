@@ -181,7 +181,14 @@ func _apply_gravity(delta: float) -> void:
 		velocity.y -= gravity * delta
 
 func _resolve_attack() -> void:
-	_play_combat_sound("explosion" if (enemy_type == 4 and not is_boss) else ("impact" if is_boss else "punch"), 0.0 if is_boss else -2.0, randf_range(0.94, 1.06))
+	if is_boss:
+		var sound_manager := get_tree().get_first_node_in_group("sound_manager")
+		if sound_manager and sound_manager.has_method("play_boss_attack"):
+			sound_manager.play_boss_attack(boss_title)
+		else:
+			_play_combat_sound("impact")
+	else:
+		_play_combat_sound("explosion" if enemy_type == 4 else "punch", -2.0, randf_range(0.94, 1.06))
 	if not is_instance_valid(target) or not target.has_method("take_damage"):
 		return
 	var offset: Vector3 = target.global_position - global_position
