@@ -13,6 +13,7 @@ signal defeated
 
 var is_boss := false
 var enemy_type := 0
+var progression_level := 0
 var retarget_timer := 0.0
 var projectile_color := Color(1.0, 0.35, 0.18)
 var boss_title := "IRON WARDEN"
@@ -35,9 +36,20 @@ var defeated_state := false
 func _ready() -> void:
 	add_to_group("enemies")
 	_apply_archetype()
+	_apply_wave_scaling()
 	health = max_health
 	_build_visual()
 	health_changed.emit(health, max_health)
+
+func _apply_wave_scaling() -> void:
+	# Enemy growth is gradual and independent of player purchases.
+	# Wave 1 is the baseline; each later wave adds a small, predictable increase.
+	var level := maxi(0, progression_level)
+	max_health *= 1.0 + float(level) * 0.02
+	attack_damage *= 1.0 + float(level) * 0.01
+	move_speed *= 1.0 + float(level) * 0.0035
+	# Slightly tighter attack cadence over time, capped to avoid unfair rapid hits.
+	attack_interval = maxf(0.78, attack_interval - float(level) * 0.008)
 
 func _physics_process(delta: float) -> void:
 	if defeated_state:
