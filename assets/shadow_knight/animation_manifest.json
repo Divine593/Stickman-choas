@@ -45,7 +45,7 @@
         "jump_06.png"
       ],
       "fps": 10,
-      "loop": true
+      "loop": false
     },
     "attack": {
       "frames": [
