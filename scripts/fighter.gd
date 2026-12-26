@@ -32,8 +32,9 @@ var mobile_dash_requested := false
 var mobile_special_requested := false
 var special_cooldown := 0.0
 var power_buff_timer := 0.0
+var speed_boost_timer := 0.0
 var special_flash_timer := 0.0
-@export_range(0, 5) var fighter_style := 0
+@export_range(0, 6) var fighter_style := 0
 var dash_timer := 0.0
 var dash_cooldown := 0.0
 var dash_direction := Vector3.ZERO
@@ -62,6 +63,8 @@ func _physics_process(delta: float) -> void:
 	dash_cooldown = maxf(0.0, dash_cooldown - delta)
 	special_cooldown = maxf(0.0, special_cooldown - delta)
 	power_buff_timer = maxf(0.0, power_buff_timer - delta)
+	speed_boost_timer = maxf(0.0, speed_boost_timer - delta)
+	move_speed = 12.5 if speed_boost_timer > 0.0 else 7.0
 	special_flash_timer = maxf(0.0, special_flash_timer - delta)
 	invulnerable_timer = maxf(0.0, invulnerable_timer - delta)
 	hit_flash_timer = maxf(0.0, hit_flash_timer - delta)
@@ -195,7 +198,7 @@ func activate_special() -> void:
 			target.take_damage(22.0, knockback * 1.2)
 			_spawn_lightning_arc(target.global_position + Vector3.UP * 1.2, Color(0.3, 0.78, 1.0))
 		_spawn_special_ring(Color(0.3, 0.78, 1.0), 2.5)
-	else:
+	elif fighter_style == 5:
 		# Reaper: drain nearby opponents and convert part of the damage into health.
 		var total_drained := 0.0
 		for candidate in get_tree().get_nodes_in_group("enemies"):
@@ -208,6 +211,11 @@ func activate_special() -> void:
 			health = minf(max_health, health + total_drained * 0.35)
 			health_changed.emit(health, max_health)
 		_spawn_special_ring(Color(0.95, 0.18, 0.35), 3.2)
+	else:
+		# Velocity: a sustained burst of extreme movement speed for repositioning and combos.
+		speed_boost_timer = 3.5
+		invulnerable_timer = maxf(invulnerable_timer, 0.35)
+		_spawn_special_ring(Color(0.72, 1.0, 0.22), 3.4)
 
 func _spawn_lightning_arc(at: Vector3, color: Color) -> void:
 	var arc := MeshInstance3D.new()
@@ -353,10 +361,14 @@ func _build_visual() -> void:
 		accent_color = Color(0.25, 0.82, 1.0)
 		trim_color = Color(0.78, 0.98, 1.0)
 		dark_color = Color(0.025, 0.08, 0.13)
-	else:
+	elif fighter_style == 5:
 		accent_color = Color(0.9, 0.18, 0.34)
 		trim_color = Color(1.0, 0.72, 0.78)
 		dark_color = Color(0.13, 0.025, 0.055)
+	else:
+		accent_color = Color(0.72, 1.0, 0.22)
+		trim_color = Color(0.92, 1.0, 0.68)
+		dark_color = Color(0.07, 0.12, 0.025)
 	var dark_material := _material(dark_color)
 	var accent_material := _material(accent_color)
 	var joint_material := _material(accent_color.darkened(0.72))
