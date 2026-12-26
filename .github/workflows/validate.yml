@@ -21,6 +21,9 @@ jobs:
           version: 4.8.0
           use-dotnet: false
 
+      - name: Install pinned AdMob Android plugin
+        run: bash scripts/setup_admob_plugin.sh
+
       - name: Check project files
         run: |
           test -f project.godot
@@ -28,6 +31,9 @@ jobs:
           test -f scripts/main.gd
           test -f scripts/fighter.gd
           test -f scripts/enemy.gd
+          test -f addons/AdmobPlugin/plugin.cfg
+          test -f addons/AdmobPlugin/bin/debug/AdmobPlugin-debug.aar
+          test -f addons/AdmobPlugin/bin/release/AdmobPlugin-release.aar
 
       - name: Import project and parse scripts
         run: godot --headless --editor --path . --quit
