@@ -33,7 +33,7 @@ var mobile_special_requested := false
 var special_cooldown := 0.0
 var power_buff_timer := 0.0
 var special_flash_timer := 0.0
-@export_range(0, 2) var fighter_style := 0
+@export_range(0, 5) var fighter_style := 0
 var dash_timer := 0.0
 var dash_cooldown := 0.0
 var dash_direction := Vector3.ZERO
@@ -165,7 +165,7 @@ func activate_special() -> void:
 		# Striker: temporary damage surge for a short aggressive window.
 		power_buff_timer = 4.5
 		_spawn_special_ring(Color(1.0, 0.55, 0.16), 2.2)
-	else:
+	elif fighter_style == 2:
 		# Phantom: phase-step forward and gain a longer invulnerability window.
 		var blink_direction := facing_direction.normalized()
 		var destination := global_position + blink_direction * 3.8
@@ -175,6 +175,59 @@ func activate_special() -> void:
 		velocity = blink_direction * 5.0
 		invulnerable_timer = maxf(invulnerable_timer, 0.95)
 		_spawn_special_ring(Color(0.68, 0.42, 1.0), 2.8)
+	elif fighter_style == 3:
+		# Sentinel: defensive barrier, restoring health and granting a longer guard window.
+		health = minf(max_health, health + 28.0)
+		invulnerable_timer = maxf(invulnerable_timer, 1.35)
+		health_changed.emit(health, max_health)
+		_spawn_special_ring(Color(0.25, 0.68, 1.0), 3.0)
+	elif fighter_style == 4:
+		# Volt: chain lightning jumps between nearby opponents.
+		var targets: Array[Node3D] = []
+		for candidate in get_tree().get_nodes_in_group("enemies"):
+			if candidate is Node3D and is_instance_valid(candidate) and candidate.has_method("take_damage"):
+				if candidate.global_position.distance_to(global_position) <= 6.0:
+					targets.append(candidate)
+		targets.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
+		for i in range(mini(3, targets.size())):
+			var target := targets[i]
+			var knockback: Vector3 = (target.global_position - global_position).normalized()
+			target.take_damage(22.0, knockback * 1.2)
+			_spawn_lightning_arc(target.global_position + Vector3.UP * 1.2, Color(0.3, 0.78, 1.0))
+		_spawn_special_ring(Color(0.3, 0.78, 1.0), 2.5)
+	else:
+		# Reaper: drain nearby opponents and convert part of the damage into health.
+		var total_drained := 0.0
+		for candidate in get_tree().get_nodes_in_group("enemies"):
+			if candidate is Node3D and is_instance_valid(candidate) and candidate.has_method("take_damage"):
+				var distance := candidate.global_position.distance_to(global_position)
+				if distance <= 3.8:
+					candidate.take_damage(20.0, (candidate.global_position - global_position).normalized() * 0.8)
+				total_drained += 20.0
+		if total_drained > 0.0:
+			health = minf(max_health, health + total_drained * 0.35)
+			health_changed.emit(health, max_health)
+		_spawn_special_ring(Color(0.95, 0.18, 0.35), 3.2)
+
+func _spawn_lightning_arc(at: Vector3, color: Color) -> void:
+	var arc := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.12, 0.12, 2.0)
+	arc.mesh = mesh
+	arc.position = (global_position + at) * 0.5
+	arc.position.y = maxf(global_position.y, at.y) + 0.25
+	arc.look_at(at, Vector3.UP)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = 2.0
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	arc.material_override = material
+	get_tree().current_scene.add_child(arc)
+	var tween := create_tween()
+	tween.tween_property(material, "albedo_color:a", 0.0, 0.22)
+	tween.tween_callback(arc.queue_free)
 
 func _spawn_special_ring(color: Color, expansion: float) -> void:
 	var ring := MeshInstance3D.new()
@@ -292,6 +345,18 @@ func _build_visual() -> void:
 		accent_color = Color(0.62, 0.36, 1.0)
 		trim_color = Color(0.88, 0.78, 1.0)
 		dark_color = Color(0.045, 0.025, 0.09)
+	elif fighter_style == 3:
+		accent_color = Color(0.22, 0.62, 1.0)
+		trim_color = Color(0.72, 0.9, 1.0)
+		dark_color = Color(0.025, 0.07, 0.14)
+	elif fighter_style == 4:
+		accent_color = Color(0.25, 0.82, 1.0)
+		trim_color = Color(0.78, 0.98, 1.0)
+		dark_color = Color(0.025, 0.08, 0.13)
+	else:
+		accent_color = Color(0.9, 0.18, 0.34)
+		trim_color = Color(1.0, 0.72, 0.78)
+		dark_color = Color(0.13, 0.025, 0.055)
 	var dark_material := _material(dark_color)
 	var accent_material := _material(accent_color)
 	var joint_material := _material(accent_color.darkened(0.72))
