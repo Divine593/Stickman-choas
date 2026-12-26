@@ -507,7 +507,7 @@ func _build_touch_controls() -> void:
 		ability_button.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0))
 		ability_button.add_theme_stylebox_override("normal", _panel_style(Color(0.045, 0.075, 0.11), special_colors[i]))
 		ability_button.add_theme_stylebox_override("disabled", _panel_style(Color(0.025, 0.035, 0.05), Color(0.28, 0.34, 0.4)))
-		ability_button.pressed.connect(func(slot: int = i): player.request_special(slot))
+		ability_button.pressed.connect(_request_special_slot.bind(i))
 		special_buttons.append(ability_button)
 	pause_button = _make_touch_button("Ⅱ", Vector2(-74, 112), Vector2(52, 48), Vector2(1, 0))
 	pause_button.add_theme_font_size_override("font_size", 22)
@@ -516,6 +516,10 @@ func _build_touch_controls() -> void:
 	attack.button_down.connect(func(): player.request_attack())
 	dodge_button.button_down.connect(func(): player.request_dash())
 
+
+func _request_special_slot(slot: int) -> void:
+	if is_instance_valid(player):
+		player.request_special(slot)
 
 func _build_shop_overlay() -> void:
 	shop_button = _make_touch_button("SHOP", Vector2(-158, 112), Vector2(78, 48), Vector2(1, 0))
