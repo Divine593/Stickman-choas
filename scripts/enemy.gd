@@ -230,6 +230,8 @@ func _resolve_attack() -> void:
 			target.take_damage(attack_damage, direction)
 	if right_arm:
 		right_arm.rotation.x = 0.65
+	if is_boss:
+		_spawn_boss_signature_effect()
 	if is_instance_valid(boss_telegraph):
 		boss_telegraph.queue_free()
 		boss_telegraph = null
@@ -444,6 +446,88 @@ func _add_boss_armor(trim: Material, dark: Material) -> void:
 	crown.material_override = trim
 	crown.position = Vector3(0.0, 2.22, 0.0)
 	visual.add_child(crown)
+
+
+func _spawn_boss_signature_effect() -> void:
+	var tint := Color(1.0, 0.28, 0.12)
+	match boss_title:
+		"IRON WARDEN":
+			tint = Color(1.0, 0.38, 0.16)
+			_spawn_boss_ground_spikes(tint, 10, 3.8)
+		"VOLT TYRANT":
+			tint = Color(0.18, 0.88, 1.0)
+			for i in range(5):
+				var angle := TAU * float(i) / 5.0
+				_spawn_boss_arc(global_position + Vector3(cos(angle) * 4.0, 1.35, sin(angle) * 4.0), tint)
+		"VOID REAPER":
+			tint = Color(0.78, 0.25, 1.0)
+			_spawn_boss_energy_pulse(tint, 4.2, true)
+		"FROST COLOSSUS":
+			tint = Color(0.45, 0.88, 1.0)
+			_spawn_boss_ground_spikes(tint, 14, 4.8)
+		"ASHEN OVERLORD":
+			tint = Color(1.0, 0.24, 0.06)
+			_spawn_boss_ground_spikes(tint, 8, 4.2)
+			_spawn_boss_energy_pulse(tint, 3.5, false)
+		"STORM EMPRESS":
+			tint = Color(0.62, 0.68, 1.0)
+			for i in range(8):
+				var angle := TAU * float(i) / 8.0
+				_spawn_boss_arc(global_position + Vector3(cos(angle) * 5.0, 1.5, sin(angle) * 5.0), tint)
+	_spawn_boss_energy_pulse(tint, 2.4, false)
+
+func _spawn_boss_ground_spikes(color: Color, count: int, radius: float) -> void:
+	for i in range(count):
+		var angle := TAU * float(i) / float(count)
+		var spike := MeshInstance3D.new()
+		var mesh := PrismMesh.new()
+		mesh.size = Vector3(0.42, randf_range(0.9, 1.8), 0.48)
+		spike.mesh = mesh
+		spike.position = global_position + Vector3(cos(angle) * radius * 0.55, 0.0, sin(angle) * radius * 0.55)
+		spike.material_override = _boss_glow_material(color)
+		get_tree().current_scene.add_child(spike)
+		var tween := create_tween()
+		tween.tween_property(spike, "position:y", 0.9, 0.2)
+		tween.tween_property(spike, "position:y", -0.2, 0.5)
+		tween.tween_callback(spike.queue_free)
+
+func _spawn_boss_arc(at: Vector3, color: Color) -> void:
+	var arc := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.16, 0.16, 3.4)
+	arc.mesh = mesh
+	arc.global_position = (global_position + at) * 0.5
+	arc.look_at(at, Vector3.UP)
+	arc.material_override = _boss_glow_material(color)
+	get_tree().current_scene.add_child(arc)
+	var tween := create_tween()
+	tween.tween_property(arc, "scale", Vector3(1.0, 1.0, 0.08), 0.28)
+	tween.tween_callback(arc.queue_free)
+
+func _spawn_boss_energy_pulse(color: Color, radius: float, inward: bool) -> void:
+	var pulse := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.8
+	mesh.height = 1.6
+	pulse.mesh = mesh
+	pulse.global_position = global_position + Vector3.UP * 1.0
+	pulse.material_override = _boss_glow_material(Color(color.r, color.g, color.b, 0.28))
+	get_tree().current_scene.add_child(pulse)
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(pulse, "scale", Vector3.ONE * radius, 0.42)
+	tween.tween_property(pulse, "rotation:y", TAU, 0.42)
+	tween.tween_callback(pulse.queue_free).set_delay(0.45)
+
+func _boss_glow_material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.emission_enabled = true
+	material.emission = Color(color.r, color.g, color.b)
+	material.emission_energy_multiplier = 2.2
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if color.a < 1.0 else BaseMaterial3D.TRANSPARENCY_DISABLED
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return material
 
 func _spawn_boss_telegraph() -> void:
 	if is_instance_valid(boss_telegraph):
