@@ -181,6 +181,7 @@ func _apply_gravity(delta: float) -> void:
 		velocity.y -= gravity * delta
 
 func _resolve_attack() -> void:
+	_play_combat_sound("explosion" if (enemy_type == 4 and not is_boss) else ("impact" if is_boss else "punch"), 0.0 if is_boss else -2.0, randf_range(0.94, 1.06))
 	if not is_instance_valid(target) or not target.has_method("take_damage"):
 		return
 	var offset: Vector3 = target.global_position - global_position
@@ -227,6 +228,7 @@ func _resolve_attack() -> void:
 		boss_telegraph = null
 
 func _spawn_enemy_projectile(victim: Node3D, damage: float, color: Color) -> void:
+	_play_combat_sound("projectile", -2.0, randf_range(0.96, 1.04))
 	if not is_instance_valid(victim):
 		return
 	var bolt := MeshInstance3D.new()
@@ -287,12 +289,14 @@ func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
 	if health <= 0.0 or defeated_state:
 		return
 	health = maxf(0.0, health - amount)
+	_play_combat_sound("hit", -3.0, randf_range(0.92, 1.08))
 	hit_flash_timer = 0.16
 	windup_timer = 0.0
 	velocity += knockback * 5.0
 	health_changed.emit(health, max_health)
 	if health <= 0.0:
 		defeated_state = true
+		_play_combat_sound("defeat", -1.0)
 		defeated.emit()
 		queue_free()
 
@@ -525,3 +529,8 @@ func _material(color: Color) -> StandardMaterial3D:
 	material.albedo_color = color
 	material.roughness = 0.78
 	return material
+
+func _play_combat_sound(key: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	var manager := get_tree().get_first_node_in_group("sound_manager")
+	if manager and manager.has_method("play_sfx"):
+		manager.play_sfx(key, volume_db, pitch)
