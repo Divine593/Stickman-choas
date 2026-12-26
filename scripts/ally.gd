@@ -246,7 +246,8 @@ func _medic_support(delta: float) -> void:
 	if healed:
 		heal_timer = 0.25
 
-	func _blade_whirl(enemies: Array) -> void:
+
+func _blade_whirl(enemies: Array) -> void:
 	_play_ally_sound("metal_heavy", 0.0, 0.98)
 	_spawn_ring(global_position + Vector3.UP * 0.12, ACCENTS[0], 2.8, 0.42)
 	for enemy in enemies:
