@@ -25,6 +25,7 @@ var pause_button: Button
 var is_paused := false
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_world()
 	_spawn_player()
 	_build_hud()
