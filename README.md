@@ -35,7 +35,7 @@ On-screen controls are available for Android touch testing: directional pad, jum
 2. Keep the visual style cohesive; do not mix unrelated asset packs.
 3. Prefer original procedural assets or assets with documented commercial-use rights.
 4. Optimize for mid-range Android hardware and measure performance on real devices.
-5. Do not add advertising or purchases until the core game loop, privacy requirements, and platform compliance are ready.
+5. Keep core gameplay playable offline while supporting optional online ads and services. Add advertising only with consent, policy compliance, test inventory and verified reward callbacks.
 
 ## Roadmap
 
@@ -46,7 +46,7 @@ On-screen controls are available for Android touch testing: directional pad, jum
 - [ ] Audio, effects, animation and visual polish
 - [ ] Save data, settings and accessibility
 - [ ] Android export, device profiling and QA
-- [ ] Store compliance and carefully placed monetization
+- [ ] Online/offline architecture and monetization plan (documented in docs/ONLINE_MONETIZATION_ARCHITECTURE.md)\n- [ ] Google Mobile Ads Android integration, consent flow and rewarded placements\n- [ ] Optional Play Billing cosmetics and remove-interstitials purchase\n- [ ] Store compliance, privacy policy and carefully placed monetization
 
 ## Honest build status
 
