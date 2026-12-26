@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/AdmobPlugin/Admob.gd" id="1_admob"]
+
+[node name="AdmobConfig" type="Node"]
+
+[node name="Admob" type="Node" parent="."]
+script = ExtResource("1_admob")
+is_real = false
+android_debug_application_id = "ca-app-pub-3940256099942544~3347511713"
