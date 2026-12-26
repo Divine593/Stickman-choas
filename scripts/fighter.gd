@@ -28,6 +28,13 @@ var right_leg: Node3D
 var hit_flash_timer := 0.0
 var swing_timer := 0.0
 var defeated_state := false
+var mobile_dash_requested := false
+var dash_timer := 0.0
+var dash_cooldown := 0.0
+var dash_direction := Vector3.ZERO
+const DASH_DURATION := 0.20
+const DASH_COOLDOWN := 1.05
+const DASH_SPEED := 14.5
 
 func _ready() -> void:
 	health = max_health
@@ -47,6 +54,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	attack_timer = maxf(0.0, attack_timer - delta)
+	dash_cooldown = maxf(0.0, dash_cooldown - delta)
 	invulnerable_timer = maxf(0.0, invulnerable_timer - delta)
 	hit_flash_timer = maxf(0.0, hit_flash_timer - delta)
 	swing_timer = maxf(0.0, swing_timer - delta)
@@ -61,8 +69,17 @@ func _physics_process(delta: float) -> void:
 		facing_direction = direction.normalized()
 		visual.rotation.y = atan2(-facing_direction.x, -facing_direction.z)
 
-	velocity.x = direction.x * move_speed
-	velocity.z = direction.z * move_speed
+	if Input.is_action_just_pressed("dash") or mobile_dash_requested:
+		_start_dash(direction)
+		mobile_dash_requested = false
+
+	if dash_timer > 0.0:
+		dash_timer = maxf(0.0, dash_timer - delta)
+		velocity.x = dash_direction.x * DASH_SPEED
+		velocity.z = dash_direction.z * DASH_SPEED
+	else:
+		velocity.x = direction.x * move_speed
+		velocity.z = direction.z * move_speed
 
 	if not is_on_floor():
 		velocity.y -= gravity * delta
@@ -93,7 +110,7 @@ func _update_character_motion(move_amount: float, delta: float) -> void:
 	if swing_timer > 0.0 and right_arm:
 		right_arm.rotation.x = lerpf(right_arm.rotation.x, -2.0, delta * 20.0)
 	if body_mesh:
-		var target_scale := Vector3(1.06, 0.94, 1.06) if hit_flash_timer > 0.0 else Vector3.ONE
+		var target_scale := Vector3(1.06, 0.94, 1.06) if hit_flash_timer > 0.0 else (Vector3(0.88, 1.12, 0.88) if dash_timer > 0.0 else Vector3.ONE)
 		body_mesh.scale = body_mesh.scale.lerp(target_scale, delta * 14.0)
 
 func set_mobile_move(value: Vector2) -> void:
@@ -104,6 +121,22 @@ func request_jump() -> void:
 
 func request_attack() -> void:
 	mobile_attack_requested = true
+
+func request_dash() -> void:
+	mobile_dash_requested = true
+
+func _start_dash(direction: Vector3) -> void:
+	if dash_cooldown > 0.0 or defeated_state:
+		return
+	if direction.length_squared() < 0.01:
+		direction = facing_direction
+	dash_direction = direction.normalized()
+	facing_direction = dash_direction
+	visual.rotation.y = atan2(-facing_direction.x, -facing_direction.z)
+	dash_timer = DASH_DURATION
+	dash_cooldown = DASH_COOLDOWN
+	invulnerable_timer = maxf(invulnerable_timer, DASH_DURATION + 0.08)
+	swing_timer = 0.0
 
 func perform_attack() -> void:
 	if attack_timer > 0.0 or health <= 0.0 or defeated_state:
