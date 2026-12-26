@@ -112,7 +112,7 @@ func _show_page(next_page: int) -> void:
 		title_label.text = "PLAYABLE FIGHTERS"
 		names = ["VANGUARD", "STRIKER", "PHANTOM", "SENTINEL", "VOLT", "REAPER", "VELOCITY", "TITAN", "TEMPEST"]
 		for i in range(9):
-			var fighter: CharacterBody3D = FighterScript.new()
+			var fighter = FighterScript.new()
 			fighter.fighter_style = i
 			fighter.position = Vector3(float(i % 3 - 1) * 5.3, 0, float(i / 3 - 1) * 5.2)
 			gallery_root.add_child(fighter)
@@ -121,7 +121,7 @@ func _show_page(next_page: int) -> void:
 		title_label.text = "ENEMY ARCHETYPES"
 		names = ["RAIDER", "RUNNER", "BRUTE", "RANGER", "BOMBER"]
 		for i in range(5):
-			var enemy: CharacterBody3D = EnemyScript.new()
+			var enemy = EnemyScript.new()
 			enemy.enemy_type = i
 			enemy.position = Vector3(float(i - 2) * 4.4, 0, 0)
 			gallery_root.add_child(enemy)
@@ -130,7 +130,7 @@ func _show_page(next_page: int) -> void:
 		title_label.text = "BOSS ROSTER"
 		names = ["IRON WARDEN", "VOLT TYRANT", "VOID REAPER", "FROST COLOSSUS", "ASHEN OVERLORD", "STORM EMPRESS"]
 		for i in range(6):
-			var boss: CharacterBody3D = EnemyScript.new()
+			var boss = EnemyScript.new()
 			boss.is_boss = true
 			boss.boss_title = names[i]
 			boss.position = Vector3(float(i % 3 - 1) * 5.3, 0, float(i / 3 - 0.5) * 5.3)
@@ -144,7 +144,7 @@ func _add_nameplate(parent: Node3D, text_value: String) -> void:
 	plate.font_size = 34
 	plate.outline_size = 8
 	plate.modulate = Color(0.88, 0.96, 1.0)
-	plate.position = Vector3(0, 3.0 if parent is ChaosEnemy and parent.is_boss else 2.5, 0)
+	plate.position = Vector3(0, 3.0 if bool(parent.get("is_boss")) else 2.5, 0)
 	plate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	plate.no_depth_test = true
 	parent.add_child(plate)
