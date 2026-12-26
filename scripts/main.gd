@@ -304,8 +304,8 @@ func _build_title_screen() -> void:
 	panel.anchor_bottom = 0.5
 	panel.offset_left = -190
 	panel.offset_right = 190
-	panel.offset_top = -260
-	panel.offset_bottom = 260
+	panel.offset_top = -340
+	panel.offset_bottom = 340
 	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.025, 0.045, 0.075, 0.99), Color(0.18, 0.88, 0.72, 0.95)))
 	title_overlay.add_child(panel)
 
@@ -328,8 +328,18 @@ func _build_title_screen() -> void:
 	stack.add_child(choose)
 
 	fighter_choice_buttons.clear()
-	var names := ["VANGUARD  •  BALANCED", "STRIKER  •  HEAVY HITTER", "PHANTOM  •  QUICK DASH"]
-	var colors := [Color(0.18, 0.88, 0.72), Color(1.0, 0.62, 0.2), Color(0.68, 0.42, 1.0)]
+	var names := [
+		"VANGUARD  •  SHOCKWAVE",
+		"STRIKER  •  OVERDRIVE",
+		"PHANTOM  •  PHASE STEP",
+		"SENTINEL  •  BARRIER",
+		"VOLT  •  CHAIN LIGHTNING",
+		"REAPER  •  LIFE DRAIN"
+	]
+	var colors := [
+		Color(0.18, 0.88, 0.72), Color(1.0, 0.62, 0.2), Color(0.68, 0.42, 1.0),
+		Color(0.25, 0.68, 1.0), Color(0.3, 0.78, 1.0), Color(0.95, 0.18, 0.35)
+	]
 	for i in range(names.size()):
 		var choice := _menu_button(names[i], colors[i])
 		choice.pressed.connect(func(): _select_fighter(i))
@@ -342,10 +352,13 @@ func _build_title_screen() -> void:
 	_select_fighter(selected_fighter_style)
 
 func _select_fighter(style_index: int) -> void:
-	selected_fighter_style = clampi(style_index, 0, 2)
+	selected_fighter_style = clampi(style_index, 0, 5)
 	for i in range(fighter_choice_buttons.size()):
 		var button := fighter_choice_buttons[i]
-		var base_text := ["VANGUARD  •  BALANCED", "STRIKER  •  HEAVY HITTER", "PHANTOM  •  QUICK DASH"][i]
+		var base_text := [
+			"VANGUARD  •  SHOCKWAVE", "STRIKER  •  OVERDRIVE", "PHANTOM  •  PHASE STEP",
+			"SENTINEL  •  BARRIER", "VOLT  •  CHAIN LIGHTNING", "REAPER  •  LIFE DRAIN"
+		][i]
 		button.text = ("✓  " if i == selected_fighter_style else "     ") + base_text
 
 func _begin_game() -> void:
