@@ -14,6 +14,11 @@ var round_started := false
 var enemy_spawn_count := 3
 var camera: Camera3D
 var restart_button: Button
+var score_label: Label
+var wave_label: Label
+var defeated_count := 0
+var wave_number := 1
+var total_score := 0
 
 func _ready() -> void:
 	_build_world()
@@ -194,6 +199,12 @@ func _spawn_enemy(index: int) -> void:
 func _start_round() -> void:
 	round_over = false
 	round_started = true
+	defeated_count = 0
+	if player_health_bar:
+		player_health_bar.value = 100.0
+	if enemy_health_bar:
+		enemy_health_bar.value = 100.0
+	_update_scoreboard()
 	for i in range(enemy_spawn_count):
 		_spawn_enemy(i)
 	_update_status("ELIMINATE ALL OPPONENTS")
@@ -233,6 +244,25 @@ func _build_hud() -> void:
 	stats.add_child(enemy_title)
 	enemy_health_bar = _make_bar(Color(0.95, 0.28, 0.22))
 	stats.add_child(enemy_health_bar)
+	player_health_bar.value = 100.0
+	enemy_health_bar.value = 100.0
+
+	var score_panel := PanelContainer.new()
+	score_panel.anchor_left = 1.0
+	score_panel.anchor_right = 1.0
+	score_panel.offset_left = -224
+	score_panel.offset_right = -22
+	score_panel.offset_top = 18
+	score_panel.offset_bottom = 94
+	score_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.055, 0.09, 0.88), Color(0.95, 0.48, 0.22, 0.65)))
+	hud.add_child(score_panel)
+	var score_stack := VBoxContainer.new()
+	score_stack.add_theme_constant_override("separation", 4)
+	score_panel.add_child(score_stack)
+	wave_label = _label("WAVE 01", 13, Color(1.0, 0.68, 0.35))
+	score_stack.add_child(wave_label)
+	score_label = _label("SCORE  000000", 17, Color(0.94, 0.97, 1.0))
+	score_stack.add_child(score_label)
 
 	status_label = _label("GET READY", 20, Color(0.94, 0.97, 1.0))
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -329,7 +359,16 @@ func _on_player_defeated() -> void:
 	_finish_round(false)
 
 func _on_enemy_defeated() -> void:
+	defeated_count += 1
+	total_score += 100
+	_update_scoreboard()
 	_prune_enemies()
+
+func _update_scoreboard() -> void:
+	if is_instance_valid(wave_label):
+		wave_label.text = "WAVE %02d  •  %d / %d" % [wave_number, defeated_count, enemy_spawn_count]
+	if is_instance_valid(score_label):
+		score_label.text = "SCORE  %06d" % total_score
 
 func _finish_round(won: bool) -> void:
 	if round_over:
@@ -357,6 +396,7 @@ func _restart_round() -> void:
 	round_started = false
 	enemy_spawn_count += 1
 	enemy_spawn_count = mini(enemy_spawn_count, 5)
+	wave_number += 1
 	if is_instance_valid(player):
 		player = null
 	_spawn_player()
