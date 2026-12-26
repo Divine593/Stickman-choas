@@ -45,7 +45,9 @@ On-screen controls are available for Android touch testing: directional pad, jum
 - [ ] Campaign missions, enemy archetypes and boss encounters
 - [ ] Audio, effects, animation and visual polish
 - [ ] Save data, settings and accessibility
-- [ ] Android export, device profiling and QA
+- [x] Android ARM64 debug APK export through GitHub Actions (debug signing; test ads only)
+- [ ] Physical Android installation, device profiling and QA
+- [ ] Production-signed AAB and Play release
 - [x] Online/offline architecture and monetization plan (docs/ONLINE_MONETIZATION_ARCHITECTURE.md)
 - [x] Local coin economy, revive-token shop and persistent profile
 - [x] Rewarded-ad shop placement and consent-gated AdMob manager (test configuration only)
@@ -54,6 +56,12 @@ On-screen controls are available for Android touch testing: directional pad, jum
 - [ ] Optional Play Billing cosmetics and remove-interstitials purchase
 - [ ] Store compliance, privacy policy and carefully placed monetization
 
+## Build the Android debug APK
+
+GitHub Actions workflow: **Android Debug APK**. It exports an ARM64 debug APK and uploads the `StickmanChaos-Android-debug` artifact. Download the ZIP from the successful workflow run's **Artifacts** section, extract the APK, then install it on an Android test device. The artifact is temporary and is retained for 14 days.
+
+The current build uses Google's sample AdMob app/ad test configuration. It is for development and device QA, not a production monetized release.
+
 ## Honest build status
 
-This repository is under active development. A source commit is not an Android release. APK/AAB builds will only be called ready after CI export and installation testing on Android.
+The Android ARM64 debug APK now exports successfully in CI. It has not yet been installed or tested on a physical Android device. A successful CI export is not a Play Store release; production ad IDs, privacy policy, release signing, AAB export and store compliance remain outstanding.
