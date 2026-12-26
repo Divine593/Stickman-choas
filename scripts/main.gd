@@ -519,6 +519,7 @@ func _open_shop() -> void:
 		return
 	shop_open = true
 	shop_overlay.visible = true
+	shop_overlay.move_to_front()
 	_update_shop_labels()
 	get_tree().paused = true
 
