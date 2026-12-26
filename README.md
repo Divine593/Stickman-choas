@@ -18,7 +18,7 @@ The first milestone is a real playable combat loop, not a menu mock-up:
 
 ## Run
 
-Open this folder in Godot 4.8 and press **F6** or **F5**. The main scene is `scenes/main.tscn`.
+For a local Godot 4.8 editor setup, run `bash scripts/setup_admob_plugin.sh` once first, then open the folder and press **F6** or **F5**. The main scene is `scenes/main.tscn`. The GitHub validation workflow installs the pinned Android plugin automatically.
 
 Desktop controls:
 - WASD / arrow keys: move
@@ -51,7 +51,6 @@ On-screen controls are available for Android touch testing: directional pad, jum
 - [x] Rewarded-ad shop placement and consent-gated AdMob manager (test configuration only)
 - [ ] Physical Android AdMob test with test inventory and consent verification
 - [ ] Production AdMob app/ad unit IDs and privacy policy
-- [ ] Optional Play Billing cosmetics and remove-interstitials purchase
 - [ ] Optional Play Billing cosmetics and remove-interstitials purchase
 - [ ] Store compliance, privacy policy and carefully placed monetization
 
