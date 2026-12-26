@@ -42,6 +42,8 @@ const PROFILE_PATH := "user://stickman_chaos_profile.cfg"
 var mobile_directions: Dictionary = {}
 var pause_overlay: ColorRect
 var pause_button: Button
+var dodge_button: Button
+var special_button: Button
 var is_paused := false
 var title_overlay: ColorRect
 var fighter_choice_buttons: Array[Button] = []
@@ -62,6 +64,11 @@ func _process(_delta: float) -> void:
 		camera.global_position = camera.global_position.lerp(target_position, 0.08)
 		camera.look_at(player.global_position + Vector3.UP * 0.7, Vector3.UP)
 
+	if is_instance_valid(player):
+		if is_instance_valid(dodge_button):
+			dodge_button.text = "DODGE" if player.dash_cooldown <= 0.05 else "DODGE %.1f" % player.dash_cooldown
+		if is_instance_valid(special_button):
+			special_button.text = "SPECIAL" if player.special_cooldown <= 0.05 else "SPEC %.1f" % player.special_cooldown
 	_prune_enemies()
 	if round_started and not round_over and enemies.is_empty():
 		_finish_round(true)
@@ -468,15 +475,17 @@ func _build_touch_controls() -> void:
 
 	var jump := _make_touch_button("JUMP", Vector2(-182, -104), Vector2(104, 72), Vector2(1, 1))
 	var attack := _make_touch_button("HIT", Vector2(-70, -104), Vector2(104, 72), Vector2(1, 1))
-	var dodge := _make_touch_button("DODGE", Vector2(-126, -24), Vector2(104, 62), Vector2(1, 1))
-	var special := _make_touch_button("SPECIAL", Vector2(-238, -24), Vector2(104, 62), Vector2(1, 1))
+	dodge_button = _make_touch_button("DODGE", Vector2(-126, -24), Vector2(104, 62), Vector2(1, 1))
+	special_button = _make_touch_button("SPECIAL", Vector2(-238, -24), Vector2(104, 62), Vector2(1, 1))
+	dodge_button.add_theme_font_size_override("font_size", 14)
+	special_button.add_theme_font_size_override("font_size", 14)
 	pause_button = _make_touch_button("Ⅱ", Vector2(-74, 112), Vector2(52, 48), Vector2(1, 0))
 	pause_button.add_theme_font_size_override("font_size", 22)
 	pause_button.pressed.connect(_toggle_pause)
 	jump.button_down.connect(func(): player.request_jump())
 	attack.button_down.connect(func(): player.request_attack())
-	dodge.button_down.connect(func(): player.request_dash())
-	special.button_down.connect(func(): player.request_special())
+	dodge_button.button_down.connect(func(): player.request_dash())
+	special_button.button_down.connect(func(): player.request_special())
 
 
 func _build_shop_overlay() -> void:
