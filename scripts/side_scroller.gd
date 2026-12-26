@@ -405,7 +405,7 @@ func _spawn_hit_spark(at: Vector3) -> void:
 		burst.add_child(shard)
 	var tween := create_tween()
 	tween.tween_property(burst, "scale", Vector3(1.8, 1.8, 1.0), 0.16)
-		tween.tween_callback(burst.queue_free)
+	tween.tween_callback(burst.queue_free)
 
 func _finish_round(message: String) -> void:
 	game_over = true
