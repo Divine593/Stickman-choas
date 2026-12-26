@@ -7,6 +7,7 @@ on:
     paths:
       - "scripts/fighter.gd"
       - "scripts/enemy.gd"
+      - "scripts/setup_audio_assets.sh"
       - "scripts/preview_gallery.gd"
       - "scenes/preview_gallery.tscn"
       - "README_PREVIEW.md"
