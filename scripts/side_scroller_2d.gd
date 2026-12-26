@@ -36,8 +36,9 @@ var held_jump := false
 var held_dodge := false
 var attack_anim := 0.0
 var enemy_attack_anim := 0.0
-var ui_layer: CanvasLayer
 var player_sprite: AnimatedSprite2D
+var active_touch_action := ""
+var touch_pointer_id := -1
 
 func _ready() -> void:
 	_setup_player_sprite()
@@ -127,13 +128,8 @@ func _player_attack() -> void:
 func _finish(message: String) -> void:
 	game_finished = true
 	result_text = message
-	var restart := Button.new()
-	restart.text = "FIGHT AGAIN"
-	restart.custom_minimum_size = Vector2(230, 64)
-	restart.position = Vector2(525, 390)
-	restart.add_theme_font_size_override("font_size", 25)
-	restart.pressed.connect(_restart)
-	ui_layer.add_child(restart)
+	active_touch_action = ""
+	queue_redraw()
 
 func _restart() -> void:
 	player_x = 330.0
@@ -146,10 +142,9 @@ func _restart() -> void:
 	game_finished = false
 	result_text = ""
 	combo_step = 0
-	if is_instance_valid(ui_layer):
-		for child in ui_layer.get_children():
-			if child is Button and child.text == "FIGHT AGAIN":
-				child.queue_free()
+	attack_cooldown = 0.0
+	enemy_attack_time = 1.0
+	active_touch_action = ""
 	queue_redraw()
 
 func _setup_player_sprite() -> void:
@@ -202,63 +197,145 @@ func _update_player_sprite() -> void:
 		player_sprite.play(desired)
 
 func _build_mobile_controls() -> void:
-	ui_layer = CanvasLayer.new()
-	add_child(ui_layer)
-	_make_hold_button("◀", Vector2(34, 605), Vector2(82, 82), "left")
-	_make_hold_button("▶", Vector2(126, 605), Vector2(82, 82), "right")
-	_make_tap_button("JUMP", Vector2(944, 615), Vector2(92, 68), "jump")
-	_make_tap_button("DODGE", Vector2(1042, 615), Vector2(92, 68), "dodge")
-	_make_tap_button("ATTACK", Vector2(1140, 595), Vector2(112, 88), "attack")
+	# Touch controls are drawn as part of the game HUD; no default Godot buttons.
+	pass
 
-func _make_hold_button(label: String, pos: Vector2, size: Vector2, action: String) -> void:
-	var b := Button.new()
-	b.text = label
-	b.position = pos
-	b.size = size
-	b.add_theme_font_size_override("font_size", 28)
-	b.modulate = Color(0.82, 0.94, 1.0, 0.88)
-	ui_layer.add_child(b)
-	b.button_down.connect(func():
-		if action == "left": held_left = true
-		else: held_right = true)
-	b.button_up.connect(func():
-		if action == "left": held_left = false
-		else: held_right = false)
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_handle_touch_press(event.position, event.index)
+		elif event.index == touch_pointer_id:
+			_handle_touch_release()
+	elif event is InputEventScreenDrag and event.index == touch_pointer_id:
+		var action := _touch_action_at(event.position)
+		if action != active_touch_action:
+			_handle_touch_release()
+			_handle_touch_press(event.position, event.index)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_handle_touch_press(event.position, 0)
+		else:
+			_handle_touch_release()
 
-func _make_tap_button(label: String, pos: Vector2, size: Vector2, action: String) -> void:
-	var b := Button.new()
-	b.text = label
-	b.position = pos
-	b.size = size
-	b.add_theme_font_size_override("font_size", 17 if action != "attack" else 20)
-	b.modulate = Color(0.72, 0.94, 1.0, 0.9)
-	ui_layer.add_child(b)
-	b.pressed.connect(func():
-		match action:
-			"jump": held_jump = true
-			"dodge": held_dodge = true
-		if action == "jump":
-			held_jump = true
-		elif action == "dodge":
-			held_dodge = true
-		elif action == "attack":
-			held_attack = true
-	)
+func _touch_action_at(point: Vector2) -> String:
+	var size := get_viewport_rect().size
+	var bottom := size.y - 104.0
+	if point.y < bottom - 68.0:
+		return ""
+	if point.x < size.x * 0.28:
+		return "left" if point.x < size.x * 0.14 else "right"
+	if point.x > size.x * 0.70:
+		if point.x > size.x * 0.88:
+			return "attack"
+		if point.x > size.x * 0.79:
+			return "dodge"
+		return "jump"
+	return ""
+
+func _handle_touch_press(point: Vector2, pointer_id: int) -> void:
+	if game_finished:
+		if Rect2(get_viewport_rect().size * 0.5 - Vector2(150, -42), Vector2(300, 76)).has_point(point):
+			_restart()
+		return
+	active_touch_action = _touch_action_at(point)
+	touch_pointer_id = pointer_id
+	_apply_touch_action(active_touch_action, true)
+
+func _handle_touch_release() -> void:
+	_apply_touch_action(active_touch_action, false)
+	active_touch_action = ""
+	touch_pointer_id = -1
+
+func _apply_touch_action(action: String, pressed: bool) -> void:
+	match action:
+		"left": held_left = pressed
+		"right": held_right = pressed
+		"jump":
+			if pressed: held_jump = true
+		"dodge":
+			if pressed: held_dodge = true
+		"attack":
+			if pressed: held_attack = true
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
 	_draw_background(size)
 	_draw_stage(size)
-	_draw_health_bar(Vector2(64, 44), 470.0, player_hp, Color("#35d6c4"), "SHADOW KNIGHT")
-	_draw_health_bar(Vector2(size.x - 534, 44), 470.0, enemy_hp, Color("#ff765f"), "RAIDER")
+	_draw_combat_ui(size)
 	draw_circle(Vector2(player_x, FLOOR_Y + 2), 39.0, Color(0.02, 0.04, 0.08, 0.40))
 	_draw_fighter(Vector2(enemy_x, enemy_y), enemy_facing, false)
 	if hit_flash > 0.0:
 		var hx := (player_x + enemy_x) * 0.5
 		draw_circle(Vector2(hx, FLOOR_Y - 98), 22.0 * hit_flash / 0.12, Color(1.0, 0.85, 0.48, 0.8))
+
+func _draw_combat_ui(size: Vector2) -> void:
+	var font := ThemeDB.fallback_font
+	var margin := maxf(26.0, size.x * 0.045)
+	var bar_width := size.x * 0.31
+	var bar_y := 34.0
+	# Recessed premium status plates with a clear hierarchy.
+	_draw_status_plate(Vector2(margin, bar_y), Vector2(bar_width, 58), "SHADOW KNIGHT", player_hp, Color("#8b5cff"), true)
+	_draw_status_plate(Vector2(size.x - margin - bar_width, bar_y), Vector2(bar_width, 58), "RAIDER", enemy_hp, Color("#ff765f"), false)
+	var center := Vector2(size.x * 0.5, 48)
+	draw_string(font, center + Vector2(-48, 5), "VS", HORIZONTAL_ALIGNMENT_CENTER, 96, 18, Color(0.73, 0.78, 0.9, 0.8))
+	if combo_step > 1 and combo_window > 0.0:
+		draw_string(font, Vector2(size.x * 0.5 - 72, 132), "COMBO  x%d" % combo_step, HORIZONTAL_ALIGNMENT_CENTER, 144, 22, Color("#d8b5ff"))
+	_draw_touch_controls(size)
 	if game_finished:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.025, 0.05, 0.72))
-		draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.5 - 100, 330), result_text, HORIZONTAL_ALIGNMENT_CENTER, 200, 52, Color("#f5f7ff"))
+		_draw_result_panel(size)
+
+func _draw_status_plate(pos: Vector2, plate_size: Vector2, caption: String, hp: float, tint: Color, player_side: bool) -> void:
+	var r := Rect2(pos, plate_size)
+	draw_rect(r.grow(5), Color(0.015, 0.025, 0.055, 0.48), true, 12.0)
+	draw_rect(r, Color("#111c31"), true, 8.0)
+	draw_rect(r, Color(0.55, 0.68, 0.88, 0.36), false, 2.0, true)
+	draw_rect(Rect2(pos + Vector2(10, 10), Vector2(plate_size.x - 20, 12)), Color("#07101f"), true, 5.0)
+	var fill_width := (plate_size.x - 24) * clampf(hp / 100.0, 0.0, 1.0)
+	if fill_width > 0.0:
+		draw_rect(Rect2(pos + Vector2(12, 12), Vector2(fill_width, 8)), tint, true, 4.0)
+	draw_string(ThemeDB.fallback_font, pos + Vector2(12, 43), caption, HORIZONTAL_ALIGNMENT_LEFT, plate_size.x - 24, 17, Color("#edf2ff"))
+	draw_string(ThemeDB.fallback_font, pos + Vector2(plate_size.x - 12, 43), "%d%%" % int(round(hp)), HORIZONTAL_ALIGNMENT_RIGHT, -1, 15, Color(0.73, 0.8, 0.92, 0.9))
+
+func _draw_touch_controls(size: Vector2) -> void:
+	var y := size.y - 91.0
+	var left_center := Vector2(size.x * 0.105, y)
+	var right_center := Vector2(size.x * 0.205, y)
+	_draw_control_button(left_center, 34.0, "◀", "left")
+	_draw_control_button(right_center, 34.0, "▶", "right")
+	var jump_center := Vector2(size.x * 0.765, y)
+	var dodge_center := Vector2(size.x * 0.855, y)
+	var attack_center := Vector2(size.x * 0.945, y)
+	_draw_control_button(jump_center, 34.0, "↑", "jump")
+	_draw_control_button(dodge_center, 34.0, "✦", "dodge")
+	_draw_control_button(attack_center, 42.0, "⚔", "attack", true)
+	draw_string(ThemeDB.fallback_font, jump_center + Vector2(-32, 58), "JUMP", HORIZONTAL_ALIGNMENT_CENTER, 64, 12, Color(0.72, 0.82, 0.94, 0.9))
+	draw_string(ThemeDB.fallback_font, dodge_center + Vector2(-32, 58), "DODGE", HORIZONTAL_ALIGNMENT_CENTER, 64, 12, Color(0.72, 0.82, 0.94, 0.9))
+	draw_string(ThemeDB.fallback_font, attack_center + Vector2(-42, 61), "ATTACK", HORIZONTAL_ALIGNMENT_CENTER, 84, 13, Color("#f0dfff"))
+
+func _draw_control_button(center: Vector2, radius: float, glyph: String, action: String, primary := false) -> void:
+	var active := active_touch_action == action
+	var base := Color("#8b5cff") if primary else Color("#20334e")
+	if active: base = Color("#b58aff") if primary else Color("#385a80")
+	draw_circle(center + Vector2(0, 5), radius + 3, Color(0.005, 0.01, 0.025, 0.55))
+	draw_circle(center, radius + 2, Color(0.62, 0.73, 0.91, 0.46))
+	draw_circle(center, radius, base)
+	draw_arc(center, radius - 4, -PI * 0.86, PI * 0.86, 40, Color(0.88, 0.91, 1.0, 0.55), 2.0, true)
+	draw_string(ThemeDB.fallback_font, center + Vector2(-radius, 9), glyph, HORIZONTAL_ALIGNMENT_CENTER, radius * 2, 26 if primary else 23, Color.WHITE)
+
+func _draw_result_panel(size: Vector2) -> void:
+	var panel := Rect2(size * 0.5 - Vector2(225, 142), Vector2(450, 284))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.006, 0.012, 0.03, 0.76))
+	draw_rect(panel.grow(8), Color(0.42, 0.28, 0.75, 0.18), true, 22.0)
+	draw_rect(panel, Color("#111b31"), true, 18.0)
+	draw_rect(panel, Color(0.62, 0.48, 0.94, 0.72), false, 2.0, true)
+	var title := "VICTORY" if result_text == "VICTORY" else "DEFEATED"
+	var accent := Color("#c7a4ff") if result_text == "VICTORY" else Color("#ff8b82")
+	draw_string(ThemeDB.fallback_font, Vector2(panel.position.x, panel.position.y + 82), title, HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 42, accent)
+	draw_string(ThemeDB.fallback_font, Vector2(panel.position.x, panel.position.y + 125), "THE ARENA IS YOURS" if result_text == "VICTORY" else "RISE AND FIGHT AGAIN", HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 15, Color(0.76, 0.82, 0.94, 0.85))
+	var button := Rect2(Vector2(panel.position.x + 76, panel.position.y + 166), Vector2(panel.size.x - 152, 66))
+	draw_rect(button, Color("#7548c7"), true, 10.0)
+	draw_rect(button, Color(0.88, 0.78, 1.0, 0.55), false, 2.0, true)
+	draw_string(ThemeDB.fallback_font, Vector2(button.position.x, button.position.y + 41), "FIGHT AGAIN", HORIZONTAL_ALIGNMENT_CENTER, button.size.x, 21, Color.WHITE)
 
 func _draw_background(size: Vector2) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#101a31"))
