@@ -248,6 +248,7 @@ func _material(color: Color, roughness := 0.7, emission := false) -> StandardMat
 func _spawn_player() -> void:
 	player = FighterScript.new() as ChaosFighter
 	player.name = "Player"
+	player.add_to_group("player")
 	player.fighter_style = selected_fighter_style
 	player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	player.position = Vector3(0.0, 0.15, 2.5)
@@ -664,7 +665,7 @@ func _update_shop_labels() -> void:
 	if is_instance_valid(shop_coin_label):
 		shop_coin_label.text = "YOUR COINS: %05d" % total_coins
 	if is_instance_valid(shop_message_label):
-		shop_message_label.text = "TOKENS: %d  •  ALLIES: %d/2" % [second_wind_tokens, owned_allies.size()]
+		shop_message_label.text = "TOKENS: %d  •  ALLIES: %d/4" % [second_wind_tokens, owned_allies.size()]
 
 func _build_pause_overlay() -> void:
 	pause_overlay = ColorRect.new()
