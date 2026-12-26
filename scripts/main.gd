@@ -67,6 +67,7 @@ func _ready() -> void:
 	var audio_manager := AudioManagerScript.new()
 	audio_manager.name = "AudioManager"
 	add_child(audio_manager)
+	_apply_audio_settings()
 	_setup_monetization()
 	_build_world()
 	_build_hud()
