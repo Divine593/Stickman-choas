@@ -722,7 +722,7 @@ func _refresh_upgrade_lab() -> void:
 	if not is_instance_valid(upgrade_overlay):
 		return
 	var identity := upgrade_ally_selection if upgrade_target_is_ally else selected_fighter_style
-	var target_name := ALLY_NAMES[identity] if upgrade_target_is_ally else FIGHTER_NAMES[identity]
+	var target_name: String = ALLY_NAMES[identity] if upgrade_target_is_ally else FIGHTER_NAMES[identity]
 	upgrade_target_label.text = target_name
 	upgrade_summary_label.text = "COINS: %05d   •   %s" % [total_coins, "ALLY PROGRESSION" if upgrade_target_is_ally else "FIGHTER PROGRESSION"]
 	var bucket := _upgrade_bucket(upgrade_target_is_ally, identity)
@@ -746,7 +746,7 @@ func _purchase_upgrade(stat_index: int) -> void:
 	var source: Dictionary = ally_upgrades if upgrade_target_is_ally else fighter_upgrades
 	var key := str(identity)
 	var bucket := _upgrade_bucket(upgrade_target_is_ally, identity)
-	var stat := UPGRADE_KEYS[stat_index]
+	var stat: String = UPGRADE_KEYS[stat_index]
 	var level := int(bucket[stat])
 	if level >= UPGRADE_MAX_LEVEL:
 		return
