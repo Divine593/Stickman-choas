@@ -34,7 +34,7 @@ var special_cooldown := 0.0
 var power_buff_timer := 0.0
 var speed_boost_timer := 0.0
 var special_flash_timer := 0.0
-@export_range(0, 6) var fighter_style := 0
+@export_range(0, 8) var fighter_style := 0
 var dash_timer := 0.0
 var dash_cooldown := 0.0
 var dash_direction := Vector3.ZERO
@@ -211,11 +211,26 @@ func activate_special() -> void:
 			health = minf(max_health, health + total_drained * 0.35)
 			health_changed.emit(health, max_health)
 		_spawn_special_ring(Color(0.95, 0.18, 0.35), 3.2)
-	else:
+	elif fighter_style == 6:
 		# Velocity: a sustained burst of extreme movement speed for repositioning and combos.
 		speed_boost_timer = 3.5
 		invulnerable_timer = maxf(invulnerable_timer, 0.35)
 		_spawn_special_ring(Color(0.72, 1.0, 0.22), 3.4)
+	elif fighter_style == 7:
+		# Titan: earthbreaker slam damages nearby foes and grants a brief guard.
+		_spawn_special_ring(Color(0.95, 0.48, 0.22), 4.2)
+		invulnerable_timer = maxf(invulnerable_timer, 0.8)
+		for candidate in get_tree().get_nodes_in_group("enemies"):
+			if candidate is Node3D and is_instance_valid(candidate) and candidate.has_method("take_damage") and candidate.global_position.distance_to(global_position) <= 4.8:
+				candidate.take_damage(32.0, (candidate.global_position - global_position).normalized() * 2.4)
+	else:
+		# Tempest: cyclone burst damages enemies in a wider radius.
+		_spawn_special_ring(Color(0.28, 0.72, 1.0), 4.0)
+		for candidate in get_tree().get_nodes_in_group("enemies"):
+			if candidate is Node3D and is_instance_valid(candidate) and candidate.has_method("take_damage"):
+				var offset: Vector3 = candidate.global_position - global_position
+				if offset.length() <= 5.5:
+					candidate.take_damage(26.0, offset.normalized() * 3.0)
 
 func _spawn_lightning_arc(at: Vector3, color: Color) -> void:
 	var arc := MeshInstance3D.new()
@@ -365,10 +380,18 @@ func _build_visual() -> void:
 		accent_color = Color(0.9, 0.18, 0.34)
 		trim_color = Color(1.0, 0.72, 0.78)
 		dark_color = Color(0.13, 0.025, 0.055)
-	else:
+	elif fighter_style == 6:
 		accent_color = Color(0.72, 1.0, 0.22)
 		trim_color = Color(0.92, 1.0, 0.68)
 		dark_color = Color(0.07, 0.12, 0.025)
+	elif fighter_style == 7:
+		accent_color = Color(0.95, 0.43, 0.18)
+		trim_color = Color(1.0, 0.78, 0.48)
+		dark_color = Color(0.14, 0.055, 0.025)
+	else:
+		accent_color = Color(0.24, 0.72, 1.0)
+		trim_color = Color(0.76, 0.92, 1.0)
+		dark_color = Color(0.025, 0.065, 0.14)
 	var dark_material := _material(dark_color)
 	var accent_material := _material(accent_color)
 	var joint_material := _material(accent_color.darkened(0.72))
@@ -409,10 +432,18 @@ func _build_style_gear(accent: Material, trim: Material, dark: Material) -> void
 		_add_gear_box(visual, Vector3(0.10, 1.05, 0.10), Vector3(0.58, 0.96, -0.12), dark, Vector3(0, 0, -18))
 		_add_gear_box(visual, Vector3(0.48, 0.18, 0.12), Vector3(0.76, 1.48, -0.12), accent, Vector3(0, 0, 32))
 		_add_gear_box(visual, Vector3(0.30, 0.14, 0.12), Vector3(0.91, 1.34, -0.12), trim, Vector3(0, 0, -25))
-	else:
+	elif fighter_style == 6:
 		_add_gear_box(visual, Vector3(0.18, 0.72, 0.16), Vector3(-0.35, 1.44, 0.18), accent, Vector3(0, 0, -32))
 		_add_gear_box(visual, Vector3(0.18, 0.72, 0.16), Vector3(0.35, 1.44, 0.18), accent, Vector3(0, 0, 32))
 		_add_gear_box(visual, Vector3(0.22, 0.46, 0.12), Vector3(0.0, 1.48, 0.38), trim, Vector3(-18, 0, 0))
+	elif fighter_style == 7:
+		_add_gear_box(visual, Vector3(0.64, 0.3, 0.38), Vector3(-0.43, 1.46, 0.0), trim, Vector3(0, 0, -12))
+		_add_gear_box(visual, Vector3(0.64, 0.3, 0.38), Vector3(0.43, 1.46, 0.0), trim, Vector3(0, 0, 12))
+		_add_gear_box(visual, Vector3(0.72, 0.18, 0.2), Vector3(0.0, 1.93, 0.0), accent)
+	else:
+		_add_gear_box(visual, Vector3(0.16, 0.9, 0.14), Vector3(-0.48, 1.3, 0.12), accent, Vector3(0, 0, -20))
+		_add_gear_box(visual, Vector3(0.16, 0.9, 0.14), Vector3(0.48, 1.3, 0.12), accent, Vector3(0, 0, 20))
+		_add_gear_box(visual, Vector3(0.18, 0.58, 0.14), Vector3(0.0, 1.54, 0.32), trim, Vector3(-22, 0, 0))
 
 func _add_gear_box(parent: Node3D, size: Vector3, at: Vector3, material: Material, rotation: Vector3 = Vector3.ZERO) -> void:
 	var mesh := BoxMesh.new()
