@@ -20,6 +20,9 @@ var defeated_count := 0
 var wave_number := 1
 var total_score := 0
 var mobile_directions: Dictionary = {}
+var pause_overlay: ColorRect
+var pause_button: Button
+var is_paused := false
 
 func _ready() -> void:
 	_build_world()
@@ -38,7 +41,10 @@ func _process(_delta: float) -> void:
 		_finish_round(true)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("restart") and round_over:
+	if event.is_action_pressed("ui_cancel") and not round_over:
+		_toggle_pause()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("restart") and round_over:
 		_restart_round()
 
 func _build_world() -> void:
@@ -169,6 +175,7 @@ func _material(color: Color, roughness := 0.7, emission := false) -> StandardMat
 func _spawn_player() -> void:
 	player = FighterScript.new() as ChaosFighter
 	player.name = "Player"
+	player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	player.position = Vector3(0.0, 0.15, 2.5)
 	add_child(player)
 	player.health_changed.connect(_on_player_health_changed)
@@ -184,6 +191,7 @@ func _spawn_player() -> void:
 func _spawn_enemy(index: int) -> void:
 	var enemy := EnemyScript.new() as ChaosEnemy
 	enemy.name = "Enemy_%02d" % index
+	enemy.process_mode = Node.PROCESS_MODE_PAUSABLE
 	var angle := TAU * float(index) / float(enemy_spawn_count) + 0.4
 	enemy.position = Vector3(cos(angle) * 6.0, 0.15, sin(angle) * 6.0)
 	enemy.target = player
@@ -225,6 +233,7 @@ func _prune_enemies() -> void:
 func _build_hud() -> void:
 	hud = CanvasLayer.new()
 	hud.layer = 5
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(hud)
 
 	var panel := PanelContainer.new()
@@ -274,6 +283,7 @@ func _build_hud() -> void:
 	hud.add_child(status_label)
 
 	_build_touch_controls()
+	_build_pause_overlay()
 
 func _build_touch_controls() -> void:
 	var left := _make_touch_button("◀", Vector2(28, -104), Vector2(72, 72), Vector2(0, 1))
@@ -292,9 +302,72 @@ func _build_touch_controls() -> void:
 	var jump := _make_touch_button("JUMP", Vector2(-182, -104), Vector2(104, 72), Vector2(1, 1))
 	var attack := _make_touch_button("HIT", Vector2(-70, -104), Vector2(104, 72), Vector2(1, 1))
 	var dodge := _make_touch_button("DODGE", Vector2(-126, -24), Vector2(104, 62), Vector2(1, 1))
+	pause_button = _make_touch_button("Ⅱ", Vector2(-74, 112), Vector2(52, 48), Vector2(1, 0))
+	pause_button.add_theme_font_size_override("font_size", 22)
+	pause_button.pressed.connect(_toggle_pause)
 	jump.button_down.connect(func(): player.request_jump())
 	attack.button_down.connect(func(): player.request_attack())
 	dodge.button_down.connect(func(): player.request_dash())
+
+func _build_pause_overlay() -> void:
+	pause_overlay = ColorRect.new()
+	pause_overlay.name = "PauseOverlay"
+	pause_overlay.color = Color(0.008, 0.015, 0.03, 0.82)
+	pause_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pause_overlay.visible = false
+	pause_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	hud.add_child(pause_overlay)
+
+	var panel := PanelContainer.new()
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -170
+	panel.offset_right = 170
+	panel.offset_top = -150
+	panel.offset_bottom = 150
+	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.06, 0.1, 0.98), Color(0.18, 0.88, 0.72, 0.95)))
+	pause_overlay.add_child(panel)
+
+	var stack := VBoxContainer.new()
+	stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.add_theme_constant_override("separation", 14)
+	panel.add_child(stack)
+
+	var heading := _label("PAUSED", 28, Color(0.94, 0.98, 1.0))
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(heading)
+	var subtitle := _label("TAKE A BREATHER", 12, Color(0.55, 0.72, 0.78))
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(subtitle)
+
+	var resume := _menu_button("RESUME", Color(0.18, 0.88, 0.72))
+	resume.pressed.connect(_toggle_pause)
+	stack.add_child(resume)
+	var restart := _menu_button("RESTART WAVE", Color(0.95, 0.48, 0.22))
+	restart.pressed.connect(_restart_round)
+	stack.add_child(restart)
+
+func _menu_button(caption: String, accent: Color) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(250, 48)
+	button.add_theme_font_size_override("font_size", 16)
+	button.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0))
+	button.add_theme_stylebox_override("normal", _panel_style(Color(0.07, 0.12, 0.18), accent))
+	button.add_theme_stylebox_override("hover", _panel_style(Color(0.1, 0.2, 0.25), accent))
+	button.add_theme_stylebox_override("pressed", _panel_style(Color(0.12, 0.28, 0.3), accent))
+	return button
+
+func _toggle_pause() -> void:
+	if round_over or not is_instance_valid(pause_overlay):
+		return
+	is_paused = not is_paused
+	get_tree().paused = is_paused
+	pause_overlay.visible = is_paused
+	if is_instance_valid(pause_button):
+		pause_button.text = "▶" if is_paused else "Ⅱ"
 
 func _set_mobile_direction(key: String, direction: Vector2, pressed: bool) -> void:
 	if pressed:
@@ -397,6 +470,12 @@ func _update_status(value: String) -> void:
 		status_label.text = value
 
 func _restart_round() -> void:
+	is_paused = false
+	get_tree().paused = false
+	if is_instance_valid(pause_overlay):
+		pause_overlay.visible = false
+	if is_instance_valid(pause_button):
+		pause_button.text = "Ⅱ"
 	if is_instance_valid(restart_button):
 		restart_button.queue_free()
 	restart_button = null
