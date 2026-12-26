@@ -47,7 +47,9 @@ Do not sell gameplay power that makes free play unfair. Use Google Play Billing 
 
 ### Game client (Godot)
 
-Create a small MonetizationManager boundary rather than scattering SDK calls through scenes:
+The project now has `scripts/monetization_manager.gd`, a small Android-only adapter. It loads the AdMob configuration scene only on Android, so desktop/editor gameplay remains usable without a native ads runtime. The shop offers an optional rewarded-video placement for 50 coins. Reward currency is granted only from the SDK's `rewarded_ad_user_earned_reward` callback, and repeated callbacks for one ad are ignored.
+
+The current manager supports the rewarded placement and consent gating. Interstitial placement and billing are still future work.
 - is_ads_ready()
 - show_rewarded(placement_id)
 - show_interstitial(placement_id)
@@ -59,7 +61,9 @@ Keep gameplay reward calculation separate from ad presentation. The game should 
 
 ### Android integration
 
-- Use the official Google Mobile Ads SDK through a maintained Godot Android plugin or a small native Android bridge compatible with the project's exact Godot 4.8 version.
+- Pinned integration: [godot-mobile-plugins/godot-admob v7.1](https://github.com/godot-mobile-plugins/godot-admob/releases/tag/v7.1), whose release notes state it is tested with Godot 4.8.
+- `scripts/setup_admob_plugin.sh` downloads the Android release archive during CI; plugin binaries are not checked into the game source tree.
+- The Android configuration scene uses Google's sample test app ID and the plugin's built-in test rewarded unit. `is_real` remains false. Do not use production IDs until the publisher account, privacy disclosures and consent setup are ready.
 - Pin and document plugin/SDK versions. Do not copy unverified plugin binaries or claim integration is complete before an Android export and install test.
 - Use Google's test ad unit IDs during development. Never click live ads during testing.
 - Replace test IDs with the correct production IDs only for a release build.
@@ -75,7 +79,7 @@ Before requesting ads:
 - Use test devices and test inventory during development.
 - Do not use deceptive placements, accidental-click layouts, forced views, or rewards that are not delivered.
 
-This is an implementation checklist, not a claim that consent or ad SDK integration is already present.
+The repository now contains the consent-update/form wiring and a rewarded-ad code path using Google's test configuration. It has not yet been exercised on a physical Android device; consent behavior, ad delivery, Android export and reward callbacks still require device QA. This is not a claim that production ads are ready.
 
 ## Online services and offline behavior
 
@@ -104,4 +108,4 @@ For the first release, avoid building a custom backend unless a feature truly ne
 
 ## Current status
 
-This document defines the intended architecture. The repository does **not** yet contain a verified Google Mobile Ads integration, live ad unit IDs, billing integration, cloud backend, or a release-ready privacy/consent flow. Those must be implemented and tested in later milestones.
+Current state: AdMob v7.1 is pinned for Godot 4.8, installed by CI, and wired to the optional rewarded coin placement using Google's test IDs and UMP consent callbacks. It is **not yet physically tested on Android**. The repository has no production ad IDs, Play Billing integration, cloud backend, finished privacy policy, or release-ready store compliance package.
