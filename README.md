@@ -1,0 +1,52 @@
+# STICKMAN CHAOS
+
+**A 3D arena action game by Kinetic Harbor Interactive.**
+
+Repository: [Divine593/Stickman-choas](https://github.com/Divine593/Stickman-choas)  
+Engine: Godot 4.8 stable · GDScript · Mobile-oriented GL Compatibility renderer
+
+## Current milestone: Arena Combat Foundation
+
+The first milestone is a real playable combat loop, not a menu mock-up:
+
+- Third-person arena camera and a generated 3D arena.
+- Player movement, sprint-ready movement model, jump and close-range attacks.
+- Enemy pursuit and attack behaviour.
+- Health, hit feedback, enemy defeat, round completion and restart.
+- Touch-friendly on-screen controls plus keyboard controls for desktop testing.
+- Procedural low-poly visuals so the project has a consistent original art direction before external assets are introduced.
+
+## Run
+
+Open this folder in Godot 4.8 and press **F6** or **F5**. The main scene is `scenes/main.tscn`.
+
+Desktop controls:
+- WASD / arrow keys: move
+- Space: jump
+- J: attack
+- R: restart after a round ends
+
+On-screen controls are available for Android touch testing.
+
+## Project principles
+
+1. Ship complete playable systems in tested milestones.
+2. Keep the visual style cohesive; do not mix unrelated asset packs.
+3. Prefer original procedural assets or assets with documented commercial-use rights.
+4. Optimize for mid-range Android hardware and measure performance on real devices.
+5. Do not add advertising or purchases until the core game loop, privacy requirements, and platform compliance are ready.
+
+## Roadmap
+
+- [x] Project foundation and engine configuration
+- [ ] Playable arena combat vertical slice
+- [ ] Character selection and fighter data
+- [ ] Campaign missions, enemy archetypes and boss encounters
+- [ ] Audio, effects, animation and visual polish
+- [ ] Save data, settings and accessibility
+- [ ] Android export, device profiling and QA
+- [ ] Store compliance and carefully placed monetization
+
+## Honest build status
+
+This repository is under active development. A source commit is not an Android release. APK/AAB builds will only be called ready after CI export and installation testing on Android.
