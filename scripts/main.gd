@@ -28,6 +28,12 @@ var shop_overlay: ColorRect
 var shop_button: Button
 var shop_open := false
 var monetization_manager: Node
+var last_round_won := false
+var rounds_since_interstitial := 0
+var last_interstitial_time_msec := 0
+var interstitial_restart_pending := false
+const INTERSTITIAL_ROUND_INTERVAL := 3
+const INTERSTITIAL_MIN_INTERVAL_MSEC := 180000
 const REWARDED_COIN_BONUS := 50
 const REVIVE_TOKEN_COST := 100
 const MAX_REVIVE_TOKENS := 3
@@ -74,6 +80,8 @@ func _setup_monetization() -> void:
 	monetization_manager.name = "MonetizationManager"
 	monetization_manager.reward_earned.connect(_on_rewarded_coin_ad_earned)
 	monetization_manager.ad_unavailable.connect(_on_rewarded_ad_unavailable)
+	monetization_manager.interstitial_closed.connect(_on_interstitial_closed)
+	monetization_manager.interstitial_unavailable.connect(_on_interstitial_unavailable)
 	add_child(monetization_manager)
 
 func _on_rewarded_coin_ad_earned() -> void:
@@ -87,6 +95,16 @@ func _on_rewarded_coin_ad_earned() -> void:
 func _on_rewarded_ad_unavailable() -> void:
 	if is_instance_valid(shop_message_label):
 		shop_message_label.text = "NO AD AVAILABLE • TRY AGAIN LATER"
+
+func _on_interstitial_closed() -> void:
+	if interstitial_restart_pending:
+		interstitial_restart_pending = false
+		_restart_round_now()
+
+func _on_interstitial_unavailable() -> void:
+	if interstitial_restart_pending:
+		interstitial_restart_pending = false
+		_restart_round_now()
 
 func _build_world() -> void:
 	var environment := WorldEnvironment.new()
@@ -460,8 +478,8 @@ func _build_shop_overlay() -> void:
 	panel.anchor_bottom = 0.5
 	panel.offset_left = -175
 	panel.offset_right = 175
-	panel.offset_top = -190
-	panel.offset_bottom = 190
+	panel.offset_top = -230
+	panel.offset_bottom = 230
 	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.025, 0.045, 0.075, 0.99), Color(0.95, 0.48, 0.22, 0.95)))
 	shop_overlay.add_child(panel)
 
@@ -484,6 +502,9 @@ func _build_shop_overlay() -> void:
 	var watch_ad := _menu_button("WATCH AD  •  +50 COINS", Color(0.2, 0.68, 1.0))
 	watch_ad.pressed.connect(_watch_ad_for_coins)
 	stack.add_child(watch_ad)
+	var privacy := _menu_button("PRIVACY OPTIONS", Color(0.35, 0.55, 0.72))
+	privacy.pressed.connect(_open_privacy_options)
+	stack.add_child(privacy)
 	shop_message_label = _label("OWNED: %d" % second_wind_tokens, 13, Color(0.72, 0.82, 0.9))
 	shop_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(shop_message_label)
@@ -506,6 +527,15 @@ func _close_shop() -> void:
 	if not is_paused:
 		get_tree().paused = false
 
+
+
+func _open_privacy_options() -> void:
+	if not is_instance_valid(monetization_manager) or not monetization_manager.show_privacy_options():
+		if is_instance_valid(shop_message_label):
+			shop_message_label.text = "NO PRIVACY OPTIONS FORM REQUIRED"
+		return
+	if is_instance_valid(shop_message_label):
+		shop_message_label.text = "OPENING PRIVACY OPTIONS..."
 
 func _watch_ad_for_coins() -> void:
 	if not is_instance_valid(monetization_manager) or not monetization_manager.has_method("show_rewarded"):
@@ -698,7 +728,9 @@ func _finish_round(won: bool) -> void:
 	if round_over:
 		return
 	round_over = true
+	last_round_won = won
 	if won:
+		rounds_since_interstitial += 1
 		total_coins += 25
 		_save_profile()
 	_update_scoreboard()
@@ -749,6 +781,18 @@ func _update_status(value: String) -> void:
 		status_label.text = value
 
 func _restart_round() -> void:
+	_close_shop()
+	if round_over and last_round_won and rounds_since_interstitial >= INTERSTITIAL_ROUND_INTERVAL:
+		var now_msec := Time.get_ticks_msec()
+		if now_msec - last_interstitial_time_msec >= INTERSTITIAL_MIN_INTERVAL_MSEC:
+			if is_instance_valid(monetization_manager) and monetization_manager.show_interstitial():
+				interstitial_restart_pending = true
+				last_interstitial_time_msec = now_msec
+				rounds_since_interstitial = 0
+				return
+	_restart_round_now()
+
+func _restart_round_now() -> void:
 	_close_shop()
 	is_paused = false
 	get_tree().paused = false
