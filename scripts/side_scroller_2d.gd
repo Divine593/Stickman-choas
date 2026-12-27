@@ -28,6 +28,8 @@ var enemy_stun := 0.0
 var hit_flash := 0.0
 var elapsed := 0.0
 var game_finished := false
+var screen_state := "menu"
+var show_controls_help := false
 var result_text := ""
 var held_left := false
 var held_right := false
@@ -42,11 +44,18 @@ var touch_pointer_id := -1
 
 func _ready() -> void:
 	_setup_player_sprite()
+	player_sprite.position = Vector2(875, FLOOR_Y - 118)
+	player_sprite.scale = Vector2(1.18, 1.18)
 	_build_mobile_controls()
 	queue_redraw()
 
 func _process(delta: float) -> void:
 	elapsed += delta
+	if screen_state == "menu":
+		if is_instance_valid(player_sprite):
+			player_sprite.position = Vector2(875, FLOOR_Y - 118 + sin(elapsed * 1.8) * 3.0)
+		queue_redraw()
+		return
 	if game_finished:
 		queue_redraw()
 		return
@@ -201,6 +210,19 @@ func _build_mobile_controls() -> void:
 	pass
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		if screen_state == "combat":
+			screen_state = "menu"
+			show_controls_help = false
+			active_touch_action = ""
+			queue_redraw()
+			return
+	if screen_state == "menu":
+		if event is InputEventScreenTouch and event.pressed:
+			_handle_menu_tap(event.position)
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			_handle_menu_tap(event.position)
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_handle_touch_press(event.position, event.index)
@@ -216,6 +238,26 @@ func _input(event: InputEvent) -> void:
 			_handle_touch_press(event.position, 0)
 		else:
 			_handle_touch_release()
+
+func _handle_menu_tap(point: Vector2) -> void:
+	var size := get_viewport_rect().size
+	var start_rect := Rect2(Vector2(size.x * 0.075, size.y * 0.64), Vector2(310, 74))
+	var help_rect := Rect2(Vector2(size.x * 0.075, size.y * 0.77), Vector2(310, 52))
+	if show_controls_help:
+		show_controls_help = false
+	elif start_rect.has_point(point):
+		_start_battle()
+	elif help_rect.has_point(point):
+		show_controls_help = true
+	queue_redraw()
+
+func _start_battle() -> void:
+	screen_state = "combat"
+	show_controls_help = false
+	_restart()
+	if is_instance_valid(player_sprite):
+		player_sprite.scale = Vector2(0.92, 0.92)
+		player_sprite.position = Vector2(player_x, player_y - 118)
 
 func _touch_action_at(point: Vector2) -> String:
 	var size := get_viewport_rect().size
@@ -260,6 +302,9 @@ func _apply_touch_action(action: String, pressed: bool) -> void:
 func _draw() -> void:
 	var size := get_viewport_rect().size
 	_draw_background(size)
+	if screen_state == "menu":
+		_draw_main_menu(size)
+		return
 	_draw_stage(size)
 	_draw_combat_ui(size)
 	draw_circle(Vector2(player_x, FLOOR_Y + 2), 39.0, Color(0.02, 0.04, 0.08, 0.40))
@@ -267,6 +312,43 @@ func _draw() -> void:
 	if hit_flash > 0.0:
 		var hx := (player_x + enemy_x) * 0.5
 		draw_circle(Vector2(hx, FLOOR_Y - 98), 22.0 * hit_flash / 0.12, Color(1.0, 0.85, 0.48, 0.8))
+
+func _draw_main_menu(size: Vector2) -> void:
+	# Cinematic title screen: the illustrated hero remains the focal point.
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.025, 0.055, 0.50))
+	for i in range(6):
+		var x := size.x * 0.52 + float(i) * 115.0
+		draw_line(Vector2(x, 80), Vector2(x - 150, size.y), Color(0.42, 0.34, 0.67, 0.08), 2.0)
+	draw_rect(Rect2(0, size.y - 112, size.x, 112), Color(0.025, 0.045, 0.08, 0.84))
+	draw_rect(Rect2(0, size.y - 112, size.x, 3), Color(0.52, 0.34, 0.82, 0.8))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.075, 126), "KINETIC HARBOR  /  ORIGINAL COMBAT SERIES", HORIZONTAL_ALIGNMENT_LEFT, 520, 15, Color(0.69, 0.73, 0.86, 0.85))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.07, 226), "STICKMAN", HORIZONTAL_ALIGNMENT_LEFT, 540, 58, Color("#f0f3ff"))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.07, 292), "CHAOS", HORIZONTAL_ALIGNMENT_LEFT, 540, 66, Color("#b995ff"))
+	draw_rect(Rect2(size.x * 0.075, 318, 92, 4), Color("#9a70f4"))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.075, 360), "SHADOW KNIGHT", HORIZONTAL_ALIGNMENT_LEFT, 360, 23, Color("#f1eaff"))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.075, 394), "THE LAST HARBOR", HORIZONTAL_ALIGNMENT_LEFT, 360, 16, Color(0.68, 0.76, 0.91, 0.9))
+	var start := Rect2(Vector2(size.x * 0.075, size.y * 0.64), Vector2(310, 74))
+	draw_rect(start.grow(7), Color(0.48, 0.30, 0.78, 0.18), true, 13.0)
+	draw_rect(start, Color("#7548c7"), true, 10.0)
+	draw_rect(start, Color(0.87, 0.77, 1.0, 0.62), false, 2.0, true)
+	draw_string(ThemeDB.fallback_font, Vector2(start.position.x, start.position.y + 47), "START BATTLE", HORIZONTAL_ALIGNMENT_CENTER, start.size.x, 25, Color.WHITE)
+	var help := Rect2(Vector2(size.x * 0.075, size.y * 0.77), Vector2(310, 52))
+	draw_rect(help, Color(0.09, 0.14, 0.23, 0.94), true, 9.0)
+	draw_rect(help, Color(0.54, 0.65, 0.82, 0.34), false, 1.0, true)
+	draw_string(ThemeDB.fallback_font, Vector2(help.position.x, help.position.y + 33), "HOW TO PLAY", HORIZONTAL_ALIGNMENT_CENTER, help.size.x, 17, Color("#dce6f8"))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.075, size.y - 42), "MOVE     JUMP     DODGE     ATTACK", HORIZONTAL_ALIGNMENT_LEFT, 480, 14, Color(0.57, 0.68, 0.83, 0.76))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.78, size.y - 42), "DEMO BUILD  •  01", HORIZONTAL_ALIGNMENT_LEFT, 250, 13, Color(0.57, 0.68, 0.83, 0.65))
+	if show_controls_help:
+		var panel := Rect2(size * 0.5 - Vector2(205, 130), Vector2(410, 260))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.005, 0.01, 0.025, 0.72))
+		draw_rect(panel, Color("#121e35"), true, 16.0)
+		draw_rect(panel, Color(0.64, 0.51, 0.91, 0.8), false, 2.0, true)
+		draw_string(ThemeDB.fallback_font, Vector2(panel.position.x, panel.position.y + 52), "COMBAT CONTROLS", HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 24, Color("#d5bcff"))
+		draw_string(ThemeDB.fallback_font, Vector2(panel.position.x + 38, panel.position.y + 104), "LEFT / RIGHT     Move", HORIZONTAL_ALIGNMENT_LEFT, 340, 18, Color.WHITE)
+		draw_string(ThemeDB.fallback_font, Vector2(panel.position.x + 38, panel.position.y + 143), "JUMP                 Evade vertical attacks", HORIZONTAL_ALIGNMENT_LEFT, 340, 16, Color.WHITE)
+		draw_string(ThemeDB.fallback_font, Vector2(panel.position.x + 38, panel.position.y + 179), "DODGE               Quick dash", HORIZONTAL_ALIGNMENT_LEFT, 340, 16, Color.WHITE)
+		draw_string(ThemeDB.fallback_font, Vector2(panel.position.x + 38, panel.position.y + 215), "ATTACK              Three-hit combo", HORIZONTAL_ALIGNMENT_LEFT, 340, 16, Color.WHITE)
+		draw_string(ThemeDB.fallback_font, Vector2(panel.position.x, panel.position.y + 246), "TAP ANYWHERE TO CLOSE", HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 12, Color(0.69, 0.75, 0.88, 0.8))
 
 func _draw_combat_ui(size: Vector2) -> void:
 	var font := ThemeDB.fallback_font
