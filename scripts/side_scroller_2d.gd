@@ -41,6 +41,7 @@ var enemy_attack_anim := 0.0
 var player_sprite: AnimatedSprite2D
 var active_touch_action := ""
 var touch_pointer_id := -1
+var touch_actions: Dictionary = {}
 
 func _ready() -> void:
 	_setup_player_sprite()
@@ -137,7 +138,8 @@ func _player_attack() -> void:
 func _finish(message: String) -> void:
 	game_finished = true
 	result_text = message
-	active_touch_action = ""
+	touch_actions.clear()
+	_refresh_touch_actions()
 	queue_redraw()
 
 func _restart() -> void:
@@ -153,7 +155,11 @@ func _restart() -> void:
 	combo_step = 0
 	attack_cooldown = 0.0
 	enemy_attack_time = 1.0
-	active_touch_action = ""
+	touch_actions.clear()
+	held_jump = false
+	held_dodge = false
+	held_attack = false
+	_refresh_touch_actions()
 	queue_redraw()
 
 func _setup_player_sprite() -> void:
@@ -214,7 +220,8 @@ func _input(event: InputEvent) -> void:
 		if screen_state == "combat":
 			screen_state = "menu"
 			show_controls_help = false
-			active_touch_action = ""
+			touch_actions.clear()
+			_refresh_touch_actions()
 			queue_redraw()
 			return
 	if screen_state == "menu":
@@ -225,19 +232,16 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			_handle_touch_press(event.position, event.index)
-		elif event.index == touch_pointer_id:
-			_handle_touch_release()
-	elif event is InputEventScreenDrag and event.index == touch_pointer_id:
-		var action := _touch_action_at(event.position)
-		if action != active_touch_action:
-			_handle_touch_release()
-			_handle_touch_press(event.position, event.index)
+			_set_touch_pointer(event.index, event.position)
+		else:
+			_release_touch_pointer(event.index)
+	elif event is InputEventScreenDrag:
+		_set_touch_pointer(event.index, event.position)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
-			_handle_touch_press(event.position, 0)
+			_set_touch_pointer(-2, event.position)
 		else:
-			_handle_touch_release()
+			_release_touch_pointer(-2)
 
 func _handle_menu_tap(point: Vector2) -> void:
 	var size := get_viewport_rect().size
@@ -274,30 +278,33 @@ func _touch_action_at(point: Vector2) -> String:
 		return "jump"
 	return ""
 
-func _handle_touch_press(point: Vector2, pointer_id: int) -> void:
+func _set_touch_pointer(pointer_id: int, point: Vector2) -> void:
 	if game_finished:
 		if Rect2(get_viewport_rect().size * 0.5 - Vector2(150, -42), Vector2(300, 76)).has_point(point):
 			_restart()
 		return
-	active_touch_action = _touch_action_at(point)
-	touch_pointer_id = pointer_id
-	_apply_touch_action(active_touch_action, true)
+	var next_action := _touch_action_at(point)
+	var previous_action: String = str(touch_actions.get(pointer_id, ""))
+	if next_action == "":
+		touch_actions.erase(pointer_id)
+	else:
+		touch_actions[pointer_id] = next_action
+	if next_action != previous_action:
+		match next_action:
+			"jump": held_jump = true
+			"dodge": held_dodge = true
+			"attack": held_attack = true
+	_refresh_touch_actions()
 
-func _handle_touch_release() -> void:
-	_apply_touch_action(active_touch_action, false)
-	active_touch_action = ""
-	touch_pointer_id = -1
+func _release_touch_pointer(pointer_id: int) -> void:
+	touch_actions.erase(pointer_id)
+	_refresh_touch_actions()
 
-func _apply_touch_action(action: String, pressed: bool) -> void:
-	match action:
-		"left": held_left = pressed
-		"right": held_right = pressed
-		"jump":
-			if pressed: held_jump = true
-		"dodge":
-			if pressed: held_dodge = true
-		"attack":
-			if pressed: held_attack = true
+func _refresh_touch_actions() -> void:
+	var actions: Array = touch_actions.values()
+	held_left = actions.has("left")
+	held_right = actions.has("right")
+	active_touch_action = str(actions.back()) if not actions.is_empty() else ""
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
@@ -395,7 +402,7 @@ func _draw_touch_controls(size: Vector2) -> void:
 	draw_string(ThemeDB.fallback_font, attack_center + Vector2(-42, 61), "ATTACK", HORIZONTAL_ALIGNMENT_CENTER, 84, 13, Color("#f0dfff"))
 
 func _draw_control_button(center: Vector2, radius: float, glyph: String, action: String, primary := false) -> void:
-	var active := active_touch_action == action
+	var active := touch_actions.values().has(action)
 	var base := Color("#8b5cff") if primary else Color("#20334e")
 	if active: base = Color("#b58aff") if primary else Color("#385a80")
 	draw_circle(center + Vector2(0, 5), radius + 3, Color(0.005, 0.01, 0.025, 0.55))
