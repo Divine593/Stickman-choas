@@ -280,7 +280,7 @@ func _touch_action_at(point: Vector2) -> String:
 
 func _set_touch_pointer(pointer_id: int, point: Vector2) -> void:
 	if game_finished:
-		if Rect2(get_viewport_rect().size * 0.5 - Vector2(150, -42), Vector2(300, 76)).has_point(point):
+		if Rect2(Vector2(get_viewport_rect().size.x * 0.5 - 149, get_viewport_rect().size.y * 0.5 + 24), Vector2(298, 66)).has_point(point):
 			_restart()
 		return
 	var next_action := _touch_action_at(point)
